@@ -36,6 +36,8 @@ import com.example.boardgame.core.Meld
 import com.example.boardgame.core.PlayerState
 import com.example.boardgame.core.Tile
 import com.example.boardgame.core.Wind
+import com.example.boardgame.core.WinChecker
+
 
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
@@ -95,8 +97,20 @@ fun GameScreen(viewModel: GameViewModel) {
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // ターン表示＆リーチボタン
+                                // ターン表示＆リーチボタン
                 if (state.currentTurnIndex == me.seatIndex && state.phase == GamePhase.DISCARD_PHASE) {
+                    // 今の14枚からどれか1枚を切ってテンパイになるか判定
+                    val allTiles = if (me.drawnTile != null) me.hand + me.drawnTile else me.hand
+                    val canTenpai = allTiles.indices.any { idx ->
+                        val remaining13 = allTiles.filterIndexed { i, _ -> i != idx }
+                        WinChecker.isTenpai(remaining13, meldCount = 0)
+                    }
+                    val canRiichi = !me.isRiichi &&
+                        me.melds.isEmpty() &&
+                        me.score >= 1000 &&
+                        state.remainingDraws >= 4 &&
+                        canTenpai
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -113,7 +127,7 @@ fun GameScreen(viewModel: GameViewModel) {
                             fontWeight = if (isRiichiMode) FontWeight.Bold else FontWeight.Normal
                         )
 
-                        if (!me.isRiichi && me.score >= 1000) {
+                        if (canRiichi) {
                             Button(
                                 onClick = { viewModel.toggleRiichiMode() },
                                 colors = ButtonDefaults.buttonColors(
@@ -130,6 +144,7 @@ fun GameScreen(viewModel: GameViewModel) {
                         }
                     }
                 } else if (me.isRiichi) {
+
                     Text(
                         text = "リーチ中（自動ツモ切り）",
                         color = Color(0xFFFF8A80),
