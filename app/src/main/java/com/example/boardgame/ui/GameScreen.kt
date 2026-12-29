@@ -1,5 +1,6 @@
 package com.example.boardgame.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,12 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,16 +25,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.boardgame.core.GamePhase
+import com.example.boardgame.core.GameState
+import com.example.boardgame.core.Meld
 import com.example.boardgame.core.PlayerState
+import com.example.boardgame.core.Tile
+import com.example.boardgame.core.Wind
 
 @Composable
 fun GameScreen(viewModel: GameViewModel) {
     val state by viewModel.gameState.collectAsState()
     val selectedTileId by viewModel.selectedTileId.collectAsState()
+    val isRiichiMode by viewModel.isRiichiMode.collectAsState()
 
     val self = state.players.getOrNull(0)
     val rightCpu = state.players.getOrNull(1)
@@ -45,135 +54,140 @@ fun GameScreen(viewModel: GameViewModel) {
             .background(Color(0xFF1B5E20)) // 卓のマット色
             .padding(12.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // 上：対面 (CPU 2) の情報と河
-            topCpu?.let { cpu ->
-                CpuDiscardArea(
-                    player = cpu,
-                    isCurrentTurn = state.currentTurnIndex == cpu.seatIndex
-                )
-            }
-
-            // 中段：左CPU・中央ステータス・右CPU
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+        // 左上：ドラ表示牌
+        state.doraIndicators.firstOrNull()?.let { dora ->
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = Color(0xFF0F3D13),
+                modifier = Modifier.align(Alignment.TopStart)
             ) {
-                leftCpu?.let { cpu ->
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        CpuDiscardArea(
-                            player = cpu,
-                            isCurrentTurn = state.currentTurnIndex == cpu.seatIndex
-                        )
-                    }
-                }
-
-                // 中央情報パネル
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color(0xFF0F3D13),
-                    modifier = Modifier.padding(horizontal = 8.dp)
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "${state.roundWind} ${state.roundNumber}局",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "残り ${state.remainingDraws} 枚",
-                            color = Color(0xFFC8E6C9),
-                            fontSize = 14.sp
-                        )
-                        state.doraIndicators.firstOrNull()?.let { dora ->
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("ドラ表示 ", color = Color(0xFFFFE082), fontSize = 12.sp)
-                                TileView(tile = dora, width = 26.dp, height = 36.dp)
-                            }
-                        }
-                    }
-                }
-
-                rightCpu?.let { cpu ->
-                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                        CpuDiscardArea(
-                            player = cpu,
-                            isCurrentTurn = state.currentTurnIndex == cpu.seatIndex
-                        )
-                    }
+                    Text("ドラ表示 ", color = Color(0xFFFFE082), fontSize = 12.sp)
+                    TileView(tile = dora, width = 26.dp, height = 36.dp)
                 }
             }
+        }
 
-            // 下：自分の河と手牌
-            self?.let { me ->
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // 自分の河
+        // 中央：スコア盤＋4辺に密着する4人分の河
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(bottom = 52.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            CenterBoardWithDiscards(
+                state = state,
+                self = self,
+                rightCpu = rightCpu,
+                topCpu = topCpu,
+                leftCpu = leftCpu
+            )
+        }
+
+        // 下：自分の手牌＋ツモ牌＋副露（ポンした牌）
+        self?.let { me ->
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // ターン表示＆リーチボタン
+                if (state.currentTurnIndex == me.seatIndex && state.phase == GamePhase.DISCARD_PHASE) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(bottom = 4.dp)
                     ) {
                         Text(
-                            text = if (state.currentTurnIndex == me.seatIndex && state.phase == GamePhase.DISCARD_PHASE) {
-                                "あなたの番（2回タップで打牌）"
+                            text = if (isRiichiMode) {
+                                "リーチ宣言牌を選んで2回タップ"
                             } else {
-                                "あなたの河"
+                                "あなたの番（2回タップで打牌）"
                             },
-                            color = Color(0xFFFFF59D),
+                            color = if (isRiichiMode) Color(0xFFFFAB91) else Color(0xFFFFF59D),
                             fontSize = 12.sp,
-                            modifier = Modifier.padding(end = 8.dp)
+                            fontWeight = if (isRiichiMode) FontWeight.Bold else FontWeight.Normal
                         )
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            items(me.discards, key = { it.id }) { tile ->
-                                TileView(tile = tile, width = 26.dp, height = 36.dp)
+
+                        if (!me.isRiichi && me.score >= 1000) {
+                            Button(
+                                onClick = { viewModel.toggleRiichiMode() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isRiichiMode) Color(0xFFD32F2F) else Color(0xFFFFB300),
+                                    contentColor = if (isRiichiMode) Color.White else Color(0xFF1B1B1B)
+                                )
+                            ) {
+                                Text(
+                                    text = if (isRiichiMode) "リーチ解除" else "リーチ",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
+                } else if (me.isRiichi) {
+                    Text(
+                        text = "リーチ中（自動ツモ切り）",
+                        color = Color(0xFFFF8A80),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // 自分の手牌（最大13枚）＋ ツモ牌（少し右に離して表示）
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        me.hand.forEach { tile ->
-                            TileView(
-                                tile = tile,
-                                isSelected = selectedTileId == tile.id,
-                                width = 44.dp,
-                                height = 62.dp,
-                                onClick = { viewModel.onTileTapped(tile.id) }
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                        }
-
-                        me.drawnTile?.let { drawn ->
-                            Spacer(modifier = Modifier.width(14.dp))
-                            TileView(
-                                tile = drawn,
-                                isSelected = selectedTileId == drawn.id,
-                                width = 44.dp,
-                                height = 62.dp,
-                                onClick = { viewModel.onTileTapped(drawn.id) }
-                            )
-                        }
+                // 手牌＋ツモ牌＋副露
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    me.hand.forEach { tile ->
+                        TileView(
+                            tile = tile,
+                            isSelected = selectedTileId == tile.id,
+                            width = 44.dp,
+                            height = 62.dp,
+                            onClick = { viewModel.onTileTapped(tile.id) }
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
                     }
+
+                    me.drawnTile?.let { drawn ->
+                        Spacer(modifier = Modifier.width(14.dp))
+                        TileView(
+                            tile = drawn,
+                            isSelected = selectedTileId == drawn.id,
+                            width = 44.dp,
+                            height = 62.dp,
+                            onClick = { viewModel.onTileTapped(drawn.id) }
+                        )
+                    }
+
+                    // 副露（ポンした3枚などを右端に並べる）
+                    if (me.melds.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(18.dp))
+                        MeldArea(melds = me.melds)
+                    }
+                }
+            }
+        }
+
+        // ポン・スキップの割り込みボタン
+        if (state.phase == GamePhase.CLAIM_WAIT_PHASE) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 110.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(onClick = { viewModel.onClaimPon() }) {
+                    Text("ポン")
+                }
+                Button(onClick = { viewModel.onClaimSkip() }) {
+                    Text("スキップ")
                 }
             }
         }
@@ -207,41 +221,205 @@ fun GameScreen(viewModel: GameViewModel) {
                     }
                 }
             }
-                    if (state.phase == GamePhase.CLAIM_WAIT_PHASE) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 110.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Button(onClick = { viewModel.onClaimPon() }) {
-                    Text("ポン")
-                }
-                Button(onClick = { viewModel.onClaimSkip() }) {
-                    Text("スキップ")
-                }
-            }
-        }
         }
     }
 }
 
+/** 副露（ポン・チー・カン）の表示 */
 @Composable
-private fun CpuDiscardArea(
-    player: PlayerState,
-    isCurrentTurn: Boolean
+private fun MeldArea(melds: List<Meld>) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        melds.forEach { meld ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                meld.tiles.forEach { tile ->
+                    TileView(
+                        tile = tile,
+                        width = 32.dp,
+                        height = 45.dp
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 場風を日本語1文字に変換 */
+private fun Wind.toKanji(): String = when (this) {
+    Wind.EAST -> "東"
+    Wind.SOUTH -> "南"
+    Wind.WEST -> "西"
+    Wind.NORTH -> "北"
+}
+
+/** 河（6枚ごとに折り返すグリッド） */
+@Composable
+private fun DiscardGrid(
+    tiles: List<Tile>,
+    tileWidth: Dp = 24.dp,
+    tileHeight: Dp = 33.dp,
+    rotationDegrees: Float = 0f
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = "${player.name} (${player.score})",
-            color = if (isCurrentTurn) Color(0xFFFFD54F) else Color.White,
-            fontSize = 12.sp,
-            fontWeight = if (isCurrentTurn) FontWeight.Bold else FontWeight.Normal
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            items(player.discards.takeLast(8), key = { it.id }) { tile ->
-                TileView(tile = tile, width = 22.dp, height = 31.dp)
+    val rows = tiles.chunked(6)
+    Column(
+        modifier = Modifier.graphicsLayer { rotationZ = rotationDegrees },
+        verticalArrangement = Arrangement.spacedBy(1.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        rows.forEach { rowTiles ->
+            Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                rowTiles.forEach { tile ->
+                    TileView(tile = tile, width = tileWidth, height = tileHeight)
+                }
+            }
+        }
+    }
+}
+
+/** 中央のスコア盤と、その4辺に密着する4人分の河 */
+@Composable
+private fun CenterBoardWithDiscards(
+    state: GameState,
+    self: PlayerState?,
+    rightCpu: PlayerState?,
+    topCpu: PlayerState?,
+    leftCpu: PlayerState?
+) {
+    val boardSize = 136.dp
+    val riverGap = 6.dp // 中央盤と河のすき間（密着感の調整）
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.padding(4.dp)
+    ) {
+        // 中央の四角い表示盤（局・本場・残り・供託・4家の点棒）
+        Surface(
+            modifier = Modifier.size(boardSize),
+            shape = RoundedCornerShape(10.dp),
+            color = Color(0xFF0A2410),
+            shadowElevation = 6.dp,
+            border = BorderStroke(2.dp, Color(0xFF3E6B46))
+        ) {
+            Box(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+                // 上（対面）の点数
+                topCpu?.let {
+                    Text(
+                        text = "${it.wind.toKanji()} ${it.score}",
+                        color = if (state.currentTurnIndex == it.seatIndex) Color(0xFFFFD54F) else Color(0xFFC8E6C9),
+                        fontSize = 11.sp,
+                        fontWeight = if (state.currentTurnIndex == it.seatIndex) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.align(Alignment.TopCenter)
+                    )
+                }
+                // 下（自分）の点数
+                self?.let {
+                    Text(
+                        text = "${it.wind.toKanji()} ${it.score}",
+                        color = if (state.currentTurnIndex == it.seatIndex) Color(0xFFFFD54F) else Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = if (state.currentTurnIndex == it.seatIndex) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+                // 左（上家）の点数
+                leftCpu?.let {
+                    Text(
+                        text = "${it.wind.toKanji()}\n${it.score}",
+                        color = if (state.currentTurnIndex == it.seatIndex) Color(0xFFFFD54F) else Color(0xFFC8E6C9),
+                        fontSize = 10.sp,
+                        lineHeight = 11.sp,
+                        modifier = Modifier.align(Alignment.CenterStart)
+                    )
+                }
+                // 右（下家）の点数
+                rightCpu?.let {
+                    Text(
+                        text = "${it.wind.toKanji()}\n${it.score}",
+                        color = if (state.currentTurnIndex == it.seatIndex) Color(0xFFFFD54F) else Color(0xFFC8E6C9),
+                        fontSize = 10.sp,
+                        lineHeight = 11.sp,
+                        modifier = Modifier.align(Alignment.CenterEnd)
+                    )
+                }
+
+                // ど真ん中：東1局 / 0本場 / 残り枚数 / 供託
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "${state.roundWind.toKanji()}${state.roundNumber}局",
+                        color = Color(0xFFFFE082),
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "${state.honba}本場",
+                        color = Color.White,
+                        fontSize = 11.sp
+                    )
+                    Text(
+                        text = "残 ${state.remainingDraws}",
+                        color = Color(0xFFA5D6A7),
+                        fontSize = 11.sp
+                    )
+                    if (state.riichiSticks > 0) {
+                        Text(
+                            text = "供託 ${state.riichiSticks}",
+                            color = Color(0xFFFF8A80),
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+            }
+        }
+
+        // 上（対面）の河：中央盤の上辺に密着
+        topCpu?.let {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = -(boardSize / 2 + riverGap + 50.dp))
+            ) {
+                DiscardGrid(tiles = it.discards, rotationDegrees = 180f)
+            }
+        }
+
+        // 下（自分）の河：中央盤の下辺に密着
+        self?.let {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = boardSize / 2 + riverGap + 50.dp)
+            ) {
+                DiscardGrid(tiles = it.discards, rotationDegrees = 0f)
+            }
+        }
+
+        // 左（上家）の河：中央盤の左辺に密着
+        leftCpu?.let {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(x = -(boardSize / 2 + riverGap + 56.dp))
+            ) {
+                DiscardGrid(tiles = it.discards, rotationDegrees = 90f)
+            }
+        }
+
+        // 右（下家）の河：中央盤の右辺に密着
+        rightCpu?.let {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(x = boardSize / 2 + riverGap + 56.dp)
+            ) {
+                DiscardGrid(tiles = it.discards, rotationDegrees = -90f)
             }
         }
     }
