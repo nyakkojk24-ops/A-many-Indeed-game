@@ -130,8 +130,27 @@ class GameEngine(
         }
 
         // Phase 3 でここに「他家のロン・鳴き確認 (CLAIM_WAIT_PHASE)」を挟む
+        val baseNextState = state.copy(
+            players = updatedPlayers,
+            lastDiscardTile = discardTile,
+            lastDiscardPlayerIndex = currentPlayer.seatIndex
+        )
+
+        // 自分（seat 0）が他家の捨て牌をポンできる場合は割り込み待ちにする
+        if (currentPlayer.seatIndex != 0 && state.wall.isNotEmpty()) {
+            val selfClaims = ClaimHelper.getAvailableClaims(baseNextState, 0)
+            if (selfClaims.any { it.type == ClaimType.PON }) {
+                return baseNextState.copy(phase = GamePhase.CLAIM_WAIT_PHASE)
+            }
+        }
+
         val nextTurn = (state.currentTurnIndex + 1) % 4
         val nextPhase = if (state.wall.isEmpty()) GamePhase.ROUND_END else GamePhase.DRAW_PHASE
+
+        return baseNextState.copy(
+            phase = nextPhase,
+            currentTurnIndex = nextTurn
+        )
 
         return state.copy(
             phase = nextPhase,
@@ -141,4 +160,33 @@ class GameEngine(
             lastDiscardPlayerIndex = currentPlayer.seatIndex
         )
     }
+
+        /** リーチを宣言して牌を1枚捨てる */
+    fun declareRiichi(state: GameState, tileId: Int): GameState {
+        if (state.phase != GamePhase.DISCARD_PHASE) return state
+
+        val currentPlayer = state.players[state.currentTurnIndex]
+        if (currentPlayer.isRiichi || currentPlayer.score < 1000) return state
+
+        // 先にリーチ状態にして1000点を供託へ移す
+        val updatedPlayers = state.players.map { player ->
+            if (player.seatIndex == currentPlayer.seatIndex) {
+                player.copy(
+                    score = player.score - 1000,
+                    isRiichi = true
+                )
+            } else {
+                player
+            }
+        }
+
+        val riichiState = state.copy(
+            players = updatedPlayers,
+            riichiSticks = state.riichiSticks + 1
+        )
+
+        // 宣言牌を捨てる
+        return discardTile(riichiState, tileId)
+    }
+
 }

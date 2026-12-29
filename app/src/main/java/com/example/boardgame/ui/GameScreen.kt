@@ -207,6 +207,21 @@ fun GameScreen(viewModel: GameViewModel) {
                     }
                 }
             }
+                    if (state.phase == GamePhase.CLAIM_WAIT_PHASE) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 110.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(onClick = { viewModel.onClaimPon() }) {
+                    Text("ポン")
+                }
+                Button(onClick = { viewModel.onClaimSkip() }) {
+                    Text("スキップ")
+                }
+            }
+        }
         }
     }
 }
