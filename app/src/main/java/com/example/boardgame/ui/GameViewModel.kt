@@ -21,15 +21,43 @@ class GameViewModel {
     private val _gameState = MutableStateFlow(engine.startNewMatch())
     val gameState: StateFlow<GameState> = _gameState.asStateFlow()
 
+    /** 画面で選択中（1回目タップで少し浮いている）の牌ID */
     private val _selectedTileId = MutableStateFlow<Int?>(null)
     val selectedTileId: StateFlow<Int?> = _selectedTileId.asStateFlow()
+
+    /** リーチ宣言ボタンを押して宣言牌を選んでいる状態か */
+    private val _isRiichiMode = MutableStateFlow(false)
+    val isRiichiMode: StateFlow<Boolean> = _isRiichiMode.asStateFlow()
 
     init {
         proceedTurnIfNeeded()
     }
 
+    /** 新しい対局を最初から始める */
     fun restartMatch() {
-                if (_selectedTileId.value == tileId) {
+        _selectedTileId.value = null
+        _isRiichiMode.value = false
+        _gameState.value = engine.startNewMatch()
+        proceedTurnIfNeeded()
+    }
+
+    /** リーチボタンのON/OFF切り替え */
+    fun toggleRiichiMode() {
+        val state = _gameState.value
+        val self = state.players.getOrNull(state.currentTurnIndex) ?: return
+        if (state.phase != GamePhase.DISCARD_PHASE || self.isCpu || self.isRiichi || self.score < 1000) {
+            return
+        }
+        _isRiichiMode.value = !_isRiichiMode.value
+    }
+
+    /** プレイヤーが自分の手牌をタップした時の処理 */
+    fun onTileTapped(tileId: Int) {
+        val state = _gameState.value
+        val currentPlayer = state.players.getOrNull(state.currentTurnIndex) ?: return
+        if (state.phase != GamePhase.DISCARD_PHASE || currentPlayer.isCpu) return
+
+        if (_selectedTileId.value == tileId) {
             // 2回目タップで打牌（リーチモードなら宣言打牌）
             _selectedTileId.value = null
             if (_isRiichiMode.value) {
@@ -40,30 +68,12 @@ class GameViewModel {
             }
             proceedTurnIfNeeded()
         } else {
-            _selectedTileId.value = tileId
-        }
-
-        _selectedTileId.value = null
-        _gameState.value = engine.startNewMatch()
-        proceedTurnIfNeeded()
-    }
-
-    fun onTileTapped(tileId: Int) {
-        val state = _gameState.value
-        val currentPlayer = state.players.getOrNull(state.currentTurnIndex) ?: return
-        if (state.phase != GamePhase.DISCARD_PHASE || currentPlayer.isCpu) return
-
-        if (_selectedTileId.value == tileId) {
-            _selectedTileId.value = null
-            _gameState.value = engine.discardTile(state, tileId)
-            proceedTurnIfNeeded()
-        } else {
+            // 1回目タップで選択
             _selectedTileId.value = tileId
         }
     }
 
-    private fun proceedTurnIfNeeded() {
-            /** 「ポン」ボタンが押されたとき */
+    /** 「ポン」ボタンが押されたとき */
     fun onClaimPon() {
         val state = _gameState.value
         if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return
@@ -79,17 +89,26 @@ class GameViewModel {
         proceedTurnIfNeeded()
     }
 
+    /** 必要に応じて自動でツモ・CPU打牌を進める */
+    private fun proceedTurnIfNeeded() {
         scope.launch {
             while (true) {
                 val state = _gameState.value
-                if (state.phase == GamePhase.ROUND_END || state.phase == GamePhase.MATCH_END) {
+                if (state.phase == GamePhase.ROUND_END ||
+                    state.phase == GamePhase.MATCH_END ||
+                    state.phase == GamePhase.CLAIM_WAIT_PHASE
+                ) {
                     break
                 }
+
                 if (state.phase == GamePhase.DRAW_PHASE) {
                     _gameState.value = engine.drawTile(state)
                     continue
                 }
-                                // 人間かつリーチしていない時だけ入力待ちにする
+
+                val currentPlayer = state.players.getOrNull(state.currentTurnIndex) ?: break
+
+                // 人間かつリーチしていない時だけ入力待ちにする
                 if (!currentPlayer.isCpu && !currentPlayer.isRiichi) {
                     break
                 }
@@ -103,26 +122,6 @@ class GameViewModel {
                 } ?: break
                 _gameState.value = engine.discardTile(_gameState.value, discardId)
             }
-                            if (state.phase == GamePhase.ROUND_END ||
-                    state.phase == GamePhase.MATCH_END ||
-                    state.phase == GamePhase.CLAIM_WAIT_PHASE
-                ) {
-                    break
-                }
         }
     }
-        /** リーチ宣言ボタンを押して宣言牌を選んでいる状態か */
-    private val _isRiichiMode = MutableStateFlow(false)
-    val isRiichiMode: StateFlow<Boolean> = _isRiichiMode.asStateFlow()
-
-    /** リーチボタンのON/OFF切り替え */
-    fun toggleRiichiMode() {
-        val state = _gameState.value
-        val self = state.players.getOrNull(state.currentTurnIndex) ?: return
-        if (state.phase != GamePhase.DISCARD_PHASE || self.isCpu || self.isRiichi || self.score < 1000) {
-            return
-        }
-        _isRiichiMode.value = !_isRiichiMode.value
-    }
-
 }

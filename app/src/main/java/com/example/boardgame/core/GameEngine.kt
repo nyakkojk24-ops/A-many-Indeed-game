@@ -33,15 +33,10 @@ class GameEngine(
     /** 1局を開始する（洗牌・王牌切り分け・配牌・親の第一ツモ前まで） */
     fun startRound(state: GameState, dealerIndex: Int = 0): GameState {
         val shuffled = Tile.createFullSet(useRedDora).shuffled(random)
-
-        // 末尾14枚を王牌、残りをツモ山に分ける
         val deadWall = shuffled.takeLast(14)
         val liveWall = shuffled.dropLast(14).toMutableList()
-
-        // ドラ表示牌（王牌の5枚目、index 4）
         val doraIndicators = listOf(deadWall[4])
 
-        // 4人に13枚ずつ配牌して理牌する
         val dealtPlayers = state.players.map { player ->
             val hand = MutableList(13) { liveWall.removeAt(0) }.sorted()
             player.copy(
@@ -69,7 +64,6 @@ class GameEngine(
     fun drawTile(state: GameState): GameState {
         if (state.phase != GamePhase.DRAW_PHASE) return state
 
-        // 山が尽きたら流局
         if (state.wall.isEmpty()) {
             return state.copy(phase = GamePhase.ROUND_END)
         }
@@ -92,10 +86,32 @@ class GameEngine(
         )
     }
 
-    /**
-     * 手番プレイヤーが牌を1枚捨てる
-     * @param tileId 捨てる牌の id（hand または drawnTile に含まれる牌）
-     */
+    /** リーチを宣言して牌を1枚捨てる */
+    fun declareRiichi(state: GameState, tileId: Int): GameState {
+        if (state.phase != GamePhase.DISCARD_PHASE) return state
+
+        val currentPlayer = state.players[state.currentTurnIndex]
+        if (currentPlayer.isRiichi || currentPlayer.score < 1000) return state
+
+        val updatedPlayers = state.players.map { player ->
+            if (player.seatIndex == currentPlayer.seatIndex) {
+                player.copy(
+                    score = player.score - 1000,
+                    isRiichi = true
+                )
+            } else {
+                player
+            }
+        }
+
+        val riichiState = state.copy(
+            players = updatedPlayers,
+            riichiSticks = state.riichiSticks + 1
+        )
+        return discardTile(riichiState, tileId)
+    }
+
+    /** 手番プレイヤーが牌を1枚捨てる */
     fun discardTile(state: GameState, tileId: Int): GameState {
         if (state.phase != GamePhase.DISCARD_PHASE) return state
 
@@ -106,11 +122,9 @@ class GameEngine(
         val newHand: List<Tile>
 
         if (drawn != null && drawn.id == tileId) {
-            // ツモ切り
             discardTile = drawn
             newHand = currentPlayer.hand
         } else {
-            // 手出し（手牌から捨てて、ツモ牌を手牌に戻して理牌）
             val target = currentPlayer.hand.find { it.id == tileId } ?: return state
             discardTile = target
             newHand = currentPlayer.hand
@@ -129,7 +143,6 @@ class GameEngine(
             if (player.seatIndex == currentPlayer.seatIndex) updatedPlayer else player
         }
 
-        // Phase 3 でここに「他家のロン・鳴き確認 (CLAIM_WAIT_PHASE)」を挟む
         val baseNextState = state.copy(
             players = updatedPlayers,
             lastDiscardTile = discardTile,
@@ -151,42 +164,64 @@ class GameEngine(
             phase = nextPhase,
             currentTurnIndex = nextTurn
         )
+    }
 
+    /** 鳴き・ロンをスキップして通常どおり次の人のツモへ進める */
+    fun skipClaim(state: GameState): GameState {
+        if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return state
+        val discarder = state.lastDiscardPlayerIndex ?: state.currentTurnIndex
+        val nextTurn = (discarder + 1) % 4
+        val nextPhase = if (state.wall.isEmpty()) GamePhase.ROUND_END else GamePhase.DRAW_PHASE
         return state.copy(
             phase = nextPhase,
-            players = updatedPlayers,
-            currentTurnIndex = nextTurn,
-            lastDiscardTile = discardTile,
-            lastDiscardPlayerIndex = currentPlayer.seatIndex
+            currentTurnIndex = nextTurn
         )
     }
 
-        /** リーチを宣言して牌を1枚捨てる */
-    fun declareRiichi(state: GameState, tileId: Int): GameState {
-        if (state.phase != GamePhase.DISCARD_PHASE) return state
+    /** ポンを実行し、ツモを挟まず自分の打牌フェーズへ移る */
+    fun performPon(state: GameState, seatIndex: Int): GameState {
+        if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return state
+        val discard = state.lastDiscardTile ?: return state
+        val discarder = state.lastDiscardPlayerIndex ?: return state
 
-        val currentPlayer = state.players[state.currentTurnIndex]
-        if (currentPlayer.isRiichi || currentPlayer.score < 1000) return state
+        val claims = ClaimHelper.getAvailableClaims(state, seatIndex)
+        val ponOption = claims.firstOrNull { it.type == ClaimType.PON } ?: return state
 
-        // 先にリーチ状態にして1000点を供託へ移す
+        val usedIds = ponOption.tilesFromHand.map { it.id }.toSet()
+
         val updatedPlayers = state.players.map { player ->
-            if (player.seatIndex == currentPlayer.seatIndex) {
-                player.copy(
-                    score = player.score - 1000,
-                    isRiichi = true
-                )
-            } else {
-                player
+            when (player.seatIndex) {
+                seatIndex -> {
+                    val newMeld = Meld(
+                        type = MeldType.PON,
+                        tiles = ponOption.tilesFromHand + discard,
+                        calledFromIndex = discarder
+                    )
+                    player.copy(
+                        hand = player.hand.filterNot { it.id in usedIds },
+                        drawnTile = null,
+                        melds = player.melds + newMeld
+                    )
+                }
+                discarder -> {
+                    player.copy(
+                        discards = if (player.discards.lastOrNull()?.id == discard.id) {
+                            player.discards.dropLast(1)
+                        } else {
+                            player.discards
+                        }
+                    )
+                }
+                else -> player
             }
         }
 
-        val riichiState = state.copy(
+        return state.copy(
+            phase = GamePhase.DISCARD_PHASE,
             players = updatedPlayers,
-            riichiSticks = state.riichiSticks + 1
+            currentTurnIndex = seatIndex,
+            lastDiscardTile = null,
+            lastDiscardPlayerIndex = null
         )
-
-        // 宣言牌を捨てる
-        return discardTile(riichiState, tileId)
     }
-
 }
