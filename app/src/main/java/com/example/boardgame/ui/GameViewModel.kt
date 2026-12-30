@@ -81,6 +81,15 @@ class GameViewModel {
         _selectedTileId.value = null
         _gameState.value = engine.performPon(state, seatIndex = 0)
     }
+        private var ronResultMessage = "ロン和了！（おめでとう）"
+    private var drawResultMessage = "流局（山終了）"
+
+    /** 個人設定から保存した見出しを反映する */
+    fun applyMessages(ronMessage: String, drawMessage: String) {
+        ronResultMessage = ronMessage.ifBlank { "ロン和了！（おめでとう）" }
+        drawResultMessage = drawMessage.ifBlank { "流局（山終了）" }
+        _roundResultText.value = drawResultMessage
+    }
 
     /** 「ロン」ボタンが押されたとき */
     fun onClaimRon() {
