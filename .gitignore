@@ -3,6 +3,8 @@
 .kotlin/
 build/
 app/build/
+bin/
+**/bin/
 
 # ローカル環境固有の設定（SDKパスなど）
 local.properties

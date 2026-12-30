@@ -275,6 +275,41 @@ fun GameScreen(viewModel: GameViewModel) {
                     }
                 }
             }
+            // 上（対面CPU）の副露
+            topCpu?.takeIf { it.melds.isNotEmpty() }?.let { cpu ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 12.dp)
+                        .graphicsLayer { rotationZ = 180f }
+                ) {
+                    MeldArea(melds = cpu.melds)
+                }
+            }
+
+            // 左（上家CPU）の副露
+            leftCpu?.takeIf { it.melds.isNotEmpty() }?.let { cpu ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 12.dp)
+                        .graphicsLayer { rotationZ = 90f }
+                ) {
+                    MeldArea(melds = cpu.melds)
+                }
+            }
+
+            // 右（下家CPU）の副露
+            rightCpu?.takeIf { it.melds.isNotEmpty() }?.let { cpu ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 12.dp)
+                        .graphicsLayer { rotationZ = -90f }
+                ) {
+                    MeldArea(melds = cpu.melds)
+                }
+            }
         }
 
                 // ロン・カン・ポン・チー・スキップの割り込みボタン
