@@ -213,6 +213,9 @@ class GameViewModel {
     }
         private var currentRuleSet: RuleSet? = null
 
+    private val _roundResultText = MutableStateFlow("流局（山終了）")
+    val roundResultText: StateFlow<String> = _roundResultText.asStateFlow()
+
     /** 和了時の役判定結果（流局時は null） */
     private val _lastYakuResult = MutableStateFlow<YakuEvaluationResult?>(null)
     val lastYakuResult: StateFlow<YakuEvaluationResult?> = _lastYakuResult.asStateFlow()
