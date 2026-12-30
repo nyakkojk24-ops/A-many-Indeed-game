@@ -35,7 +35,7 @@ class GameViewModel {
 
     /** 新しい対局を最初から始める */
     fun restartMatch() {
-        _roundResultText.value = "流局（山終了）"
+        _roundResultText.value = drawResultMessage
         _selectedTileId.value = null
         _isRiichiMode.value = false
         _gameState.value = engine.startNewMatch()
@@ -96,7 +96,7 @@ class GameViewModel {
         val state = _gameState.value
         if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return
         _selectedTileId.value = null
-        _roundResultText.value = "ロン和了！（おめでとう）"
+        _roundResultText.value = ronResultMessage
         _gameState.value = engine.performRon(state, seatIndex = 0)
     }
 
