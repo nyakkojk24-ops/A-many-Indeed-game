@@ -150,12 +150,13 @@ class GameEngine(
         )
 
         // 自分（seat 0）が他家の捨て牌にアクションできる場合は割り込み待ちにする
-        if (selfClaims.isNotEmpty()) {
+        if (currentPlayer.seatIndex != 0 && state.wall.isNotEmpty()) {
             val selfClaims = ClaimHelper.getAvailableClaims(baseNextState, 0)
             if (selfClaims.any { it.type == ClaimType.RON || it.type == ClaimType.PON }) {
                 return baseNextState.copy(phase = GamePhase.CLAIM_WAIT_PHASE)
             }
         }
+
 
 
         val nextTurn = (state.currentTurnIndex + 1) % 4

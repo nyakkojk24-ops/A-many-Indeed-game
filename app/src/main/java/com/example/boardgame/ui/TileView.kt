@@ -45,12 +45,13 @@ private val InkBlack = Color(0xFF1E1E1E)
 
 @Composable
 fun TileView(
-    tile = tile,
-    isSelected = selectedTileId == tile.id,
-    highlightColor = highlightedHandColors[tile.id],
-    width = 44.dp,
-    height = 62.dp,
-    onClick = { viewModel.onTileTapped(tile.id) }
+    tile: Tile,
+    modifier: Modifier = Modifier,
+    width: Dp = 42.dp,
+    height: Dp = 58.dp,
+    isSelected: Boolean = false,
+    highlightColor: Color? = null,
+    onClick: (() -> Unit)? = null
 ) {
     val liftY = if (isSelected) (-8).dp else 0.dp
     val depth = 5.dp
