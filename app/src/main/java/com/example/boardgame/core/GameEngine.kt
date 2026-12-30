@@ -149,13 +149,14 @@ class GameEngine(
             lastDiscardPlayerIndex = currentPlayer.seatIndex
         )
 
-        // 自分（seat 0）が他家の捨て牌をポンできる場合は割り込み待ちにする
-        if (currentPlayer.seatIndex != 0 && state.wall.isNotEmpty()) {
+        // 自分（seat 0）が他家の捨て牌にアクションできる場合は割り込み待ちにする
+        if (selfClaims.isNotEmpty()) {
             val selfClaims = ClaimHelper.getAvailableClaims(baseNextState, 0)
-            if (selfClaims.any { it.type == ClaimType.PON }) {
+            if (selfClaims.any { it.type == ClaimType.RON || it.type == ClaimType.PON }) {
                 return baseNextState.copy(phase = GamePhase.CLAIM_WAIT_PHASE)
             }
         }
+
 
         val nextTurn = (state.currentTurnIndex + 1) % 4
         val nextPhase = if (state.wall.isEmpty()) GamePhase.ROUND_END else GamePhase.DRAW_PHASE
@@ -222,6 +223,17 @@ class GameEngine(
             currentTurnIndex = seatIndex,
             lastDiscardTile = null,
             lastDiscardPlayerIndex = null
+        )
+    }
+    /** ロン和了を実行して1局を終了する */
+    fun performRon(state: GameState, seatIndex: Int): GameState {
+        if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return state
+        val claims = ClaimHelper.getAvailableClaims(state, seatIndex)
+        if (claims.none { it.type == ClaimType.RON }) return state
+
+        return state.copy(
+            phase = GamePhase.ROUND_END,
+            currentTurnIndex = seatIndex
         )
     }
 }

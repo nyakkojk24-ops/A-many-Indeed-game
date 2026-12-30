@@ -45,12 +45,12 @@ private val InkBlack = Color(0xFF1E1E1E)
 
 @Composable
 fun TileView(
-    tile: Tile,
-    modifier: Modifier = Modifier,
-    width: Dp = 42.dp,
-    height: Dp = 58.dp,
-    isSelected: Boolean = false,
-    onClick: (() -> Unit)? = null
+    tile = tile,
+    isSelected = selectedTileId == tile.id,
+    highlightColor = highlightedHandColors[tile.id],
+    width = 44.dp,
+    height = 62.dp,
+    onClick = { viewModel.onTileTapped(tile.id) }
 ) {
     val liftY = if (isSelected) (-8).dp else 0.dp
     val depth = 5.dp
@@ -75,7 +75,7 @@ fun TileView(
                 .align(Alignment.BottomCenter)
                 .width(width)
                 .height(height)
-                .shadow(elevation = if (isSelected) 8.dp else 3.dp, shape = corner)
+                .shadow(elevation = if (highlightColor != null) 8.dp else 3.dp, shape = corner)
                 .clip(corner)
                 .background(TileBackGreen)
         )
@@ -103,9 +103,17 @@ fun TileView(
                         colors = listOf(IvoryTop, IvoryBottom)
                     )
                 )
-                .border(
-                    width = if (isSelected) 2.dp else 1.dp,
-                    color = if (isSelected) Color(0xFFFFB300) else Color(0xFFCBC3B0),
+                                .border(
+                    width = when {
+                        isSelected -> 2.dp
+                        highlightColor != null -> 2.5.dp
+                        else -> 1.dp
+                    },
+                    color = when {
+                        isSelected -> Color(0xFFFFB300)
+                        highlightColor != null -> highlightColor
+                        else -> Color(0xFFCBC3B0)
+                    },
                     shape = corner
                 )
                 .padding(2.dp),

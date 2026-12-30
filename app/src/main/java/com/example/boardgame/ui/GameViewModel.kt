@@ -35,6 +35,7 @@ class GameViewModel {
 
     /** 新しい対局を最初から始める */
     fun restartMatch() {
+        _roundResultText.value = "流局（山終了）"
         _selectedTileId.value = null
         _isRiichiMode.value = false
         _gameState.value = engine.startNewMatch()
@@ -81,6 +82,16 @@ class GameViewModel {
         _gameState.value = engine.performPon(state, seatIndex = 0)
     }
 
+    /** 「ロン」ボタンが押されたとき */
+    fun onClaimRon() {
+        val state = _gameState.value
+        if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return
+        _selectedTileId.value = null
+        _roundResultText.value = "ロン和了！（おめでとう）"
+        _gameState.value = engine.performRon(state, seatIndex = 0)
+    }
+
+
     /** 「スキップ」ボタンが押されたとき */
     fun onClaimSkip() {
         val state = _gameState.value
@@ -124,4 +135,8 @@ class GameViewModel {
             }
         }
     }
+    /** 終了時の表示メッセージ（例：「ロン和了！」「流局（山終了）」） */
+    private val _roundResultText = MutableStateFlow("流局（山終了）")
+    val roundResultText: StateFlow<String> = _roundResultText.asStateFlow()
+
 }

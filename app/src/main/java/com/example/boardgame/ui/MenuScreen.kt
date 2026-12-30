@@ -84,12 +84,11 @@ fun MenuScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedButton(
                         onClick = onOpenSettings,
-                        enabled = false, // 後から設定画面を作るときに有効化
                         shape = RoundedCornerShape(10.dp)
                     ) {
                         Text(
-                            text = "ルール設定（準備中）",
-                            color = Color(0xFF9E9E9E),
+                            text = "個人設定",
+                            color = Color(0xFFC8E6C9),
                             fontSize = 14.sp
                         )
                     }

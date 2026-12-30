@@ -37,6 +37,9 @@ import com.example.boardgame.core.PlayerState
 import com.example.boardgame.core.Tile
 import com.example.boardgame.core.Wind
 import com.example.boardgame.core.WinChecker
+import com.example.boardgame.core.ClaimHelper
+import com.example.boardgame.core.ClaimType
+
 
 
 @Composable
@@ -49,6 +52,48 @@ fun GameScreen(viewModel: GameViewModel) {
     val rightCpu = state.players.getOrNull(1)
     val topCpu = state.players.getOrNull(2)
     val leftCpu = state.players.getOrNull(3)
+
+        val roundResultText by viewModel.roundResultText.collectAsState()
+
+    // 割り込み待ちのとき、自分の可能なアクション一覧を取る
+    val availableClaims = if (state.phase == GamePhase.CLAIM_WAIT_PHASE) {
+        ClaimHelper.getAvailableClaims(state, seatIndex = 0)
+    } else {
+        emptyList()
+    }
+    val canRon = availableClaims.any { it.type == ClaimType.RON }
+    val canPon = availableClaims.any { it.type == ClaimType.PON }
+    val canKan = availableClaims.any { it.type == ClaimType.OPEN_KAN }
+    val canChi = availableClaims.any { it.type == ClaimType.CHI }
+
+    // 河で光らせる牌ID（他家の直前の捨て牌）
+    val highlightedDiscardId: Int? = if (availableClaims.isNotEmpty()) {
+        state.lastDiscardTile?.id
+    } else {
+        null
+    }
+    val discardHighlightColor: Color? = when {
+        canRon -> Color(0xFFFF1744) // ロン：赤
+        canKan -> Color(0xFFAB47BC) // カン：紫
+        canPon -> Color(0xFFFFEB3B) // ポン：黄
+        canChi -> Color(0xFF40C4FF) // チー：水色
+        else -> null
+    }
+
+    // 自分の手牌で光らせる牌ID（ポン・カン・チーに使う牌）
+    val highlightedHandColors: Map<Int, Color> = buildMap {
+        availableClaims.forEach { option ->
+            val color = when (option.type) {
+                ClaimType.OPEN_KAN -> Color(0xFFAB47BC)
+                ClaimType.PON -> Color(0xFFFFEB3B)
+                ClaimType.CHI -> Color(0xFF40C4FF)
+                ClaimType.RON -> return@forEach
+            }
+            option.tilesFromHand.forEach { tile ->
+                put(tile.id, color)
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -198,8 +243,21 @@ fun GameScreen(viewModel: GameViewModel) {
                     .padding(bottom = 110.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Button(onClick = { viewModel.onClaimPon() }) {
-                    Text("ポン")
+                if (canRon) {
+                    Button(
+                        onClick = { viewModel.onClaimRon() },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD50000))
+                    ) {
+                        Text("ロン", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (canPon) {
+                    Button(
+                        onClick = { viewModel.onClaimPon() },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFBC02D))
+                    ) {
+                        Text("ポン", color = Color(0xFF1B1B1B), fontWeight = FontWeight.Bold)
+                    }
                 }
                 Button(onClick = { viewModel.onClaimSkip() }) {
                     Text("スキップ")
@@ -224,7 +282,7 @@ fun GameScreen(viewModel: GameViewModel) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "流局（山終了）",
+                            text = roundResultText,
                             color = Color.White,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
@@ -272,13 +330,14 @@ private fun Wind.toKanji(): String = when (this) {
     Wind.NORTH -> "北"
 }
 
-/** 河（6枚ごとに折り返すグリッド） */
 @Composable
 private fun DiscardGrid(
     tiles: List<Tile>,
     tileWidth: Dp = 24.dp,
     tileHeight: Dp = 33.dp,
-    rotationDegrees: Float = 0f
+    rotationDegrees: Float = 0f,
+    highlightedTileId: Int? = null,
+    highlightColor: Color? = null
 ) {
     val rows = tiles.chunked(6)
     Column(
@@ -289,12 +348,18 @@ private fun DiscardGrid(
         rows.forEach { rowTiles ->
             Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                 rowTiles.forEach { tile ->
-                    TileView(tile = tile, width = tileWidth, height = tileHeight)
+                    TileView(
+                        tile = tile,
+                        width = tileWidth,
+                        height = tileHeight,
+                        highlightColor = if (tile.id == highlightedTileId) highlightColor else null
+                    )
                 }
             }
         }
     }
 }
+
 
 /** 中央のスコア盤と、その4辺に密着する4人分の河 */
 @Composable
@@ -303,7 +368,9 @@ private fun CenterBoardWithDiscards(
     self: PlayerState?,
     rightCpu: PlayerState?,
     topCpu: PlayerState?,
-    leftCpu: PlayerState?
+    leftCpu: PlayerState?,
+    highlightedDiscardId: Int? = null,      // ★ここに追加
+    discardHighlightColor: Color? = null    // ★ここに追加
 ) {
     val boardSize = 136.dp
     val riverGap = 6.dp // 中央盤と河のすき間（密着感の調整）
@@ -394,14 +461,19 @@ private fun CenterBoardWithDiscards(
             }
         }
 
-        // 上（対面）の河：中央盤の上辺に密着
+                // 上（対面）の河：中央盤の上辺に密着
         topCpu?.let {
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .offset(y = -(boardSize / 2 + riverGap + 50.dp))
             ) {
-                DiscardGrid(tiles = it.discards, rotationDegrees = 180f)
+                DiscardGrid(
+                    tiles = it.discards,
+                    rotationDegrees = 180f,
+                    highlightedTileId = highlightedDiscardId,
+                    highlightColor = discardHighlightColor
+                )
             }
         }
 
@@ -412,7 +484,12 @@ private fun CenterBoardWithDiscards(
                     .align(Alignment.Center)
                     .offset(y = boardSize / 2 + riverGap + 50.dp)
             ) {
-                DiscardGrid(tiles = it.discards, rotationDegrees = 0f)
+                DiscardGrid(
+                    tiles = it.discards,
+                    rotationDegrees = 0f,
+                    highlightedTileId = highlightedDiscardId,
+                    highlightColor = discardHighlightColor
+                )
             }
         }
 
@@ -423,7 +500,12 @@ private fun CenterBoardWithDiscards(
                     .align(Alignment.Center)
                     .offset(x = -(boardSize / 2 + riverGap + 56.dp))
             ) {
-                DiscardGrid(tiles = it.discards, rotationDegrees = 90f)
+                DiscardGrid(
+                    tiles = it.discards,
+                    rotationDegrees = 90f,
+                    highlightedTileId = highlightedDiscardId,
+                    highlightColor = discardHighlightColor
+                )
             }
         }
 
@@ -434,7 +516,12 @@ private fun CenterBoardWithDiscards(
                     .align(Alignment.Center)
                     .offset(x = boardSize / 2 + riverGap + 56.dp)
             ) {
-                DiscardGrid(tiles = it.discards, rotationDegrees = -90f)
+                DiscardGrid(
+                    tiles = it.discards,
+                    rotationDegrees = -90f,
+                    highlightedTileId = highlightedDiscardId,
+                    highlightColor = discardHighlightColor
+                )
             }
         }
     }
