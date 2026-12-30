@@ -431,5 +431,17 @@ class GameEngine(
         )
         return revealNextKanDora(afterKan)
     }
+    /** カンが成立したときに新ドラ（表）を1枚増やす */
+    fun revealNextKanDora(state: GameState): GameState {
+        val nextCount = state.doraIndicators.size + 1
+        if (nextCount > 5) return state // ドラは最大5枚まで
+
+        val indicatorIndex = 4 + (nextCount - 1) * 2
+        val newIndicator = state.deadWall.getOrNull(indicatorIndex) ?: return state
+
+        return state.copy(
+            doraIndicators = state.doraIndicators + newIndicator
+        )
+    }
 
 }

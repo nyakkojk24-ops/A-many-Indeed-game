@@ -662,8 +662,8 @@ private fun CenterBoardWithDiscards(
             }
         }
     }
-    private fun evalLabelText(yakuLabel: String?, scoreLabel: String): String {
-        return if (!yakuLabel.isNullOrBlank() && yakuLabel.contains("役満")) yakuLabel else scoreLabel
-    }
-
 }
+private fun evalLabelText(yakuLabel: String?, scoreLabel: String): String {
+    return if (!yakuLabel.isNullOrBlank() && yakuLabel.contains("役満")) yakuLabel else scoreLabel
+}
+

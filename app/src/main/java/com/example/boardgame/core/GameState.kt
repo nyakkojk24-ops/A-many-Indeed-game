@@ -58,6 +58,7 @@ data class GameState(
     val wall: List<Tile> = emptyList(),        // ツモ山（残りの引く牌）
     val deadWall: List<Tile> = emptyList(),    // 王牌（14枚固定：ドラ表示牌・嶺上牌）
     val doraIndicators: List<Tile> = emptyList(),
+    val uraDoraIndicators: List<Tile> = emptyList(),
     val lastDiscardTile: Tile? = null,         // 直前に捨てられた牌（鳴き・ロン判定用）
     val lastDiscardPlayerIndex: Int? = null
 ) {

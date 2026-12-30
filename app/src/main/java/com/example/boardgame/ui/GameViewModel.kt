@@ -19,12 +19,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import com.example.boardgame.core.RuleSet
-import com.example.boardgame.core.ScoreCalculator
-import com.example.boardgame.core.ScoreResult
-import com.example.boardgame.core.Wind
-import com.example.boardgame.core.YakuEvaluationResult
-import com.example.boardgame.core.YakuEvaluator
 
 class GameViewModel {
     private val engine = GameEngine(useRedDora = true)
@@ -217,24 +211,6 @@ class GameViewModel {
             }
         }
     }
-        private var currentRuleSet: RuleSet? = null
-
-    /** 和了時の役判定結果（流局時は null） */
-    private val _lastYakuResult = MutableStateFlow<YakuEvaluationResult?>(null)
-    val lastYakuResult: StateFlow<YakuEvaluationResult?> = _lastYakuResult.asStateFlow()
-
-    /** 和了時の点数計算結果（流局時は null） */
-    private val _lastScoreResult = MutableStateFlow<ScoreResult?>(null)
-    val lastScoreResult: StateFlow<ScoreResult?> = _lastScoreResult.asStateFlow()
-
-    /** JSONから読み込んだルールセットをセットする */
-    fun setRuleSet(ruleSet: RuleSet) {
-        currentRuleSet = ruleSet
-    }
-    /** 終了時の表示メッセージ（例：「ロン和了！」「流局（山終了）」） */
-    private val _roundResultText = MutableStateFlow("流局（山終了）")
-    val roundResultText: StateFlow<String> = _roundResultText.asStateFlow()
-
         private var currentRuleSet: RuleSet? = null
 
     /** 和了時の役判定結果（流局時は null） */
