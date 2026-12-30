@@ -1,0 +1,22 @@
+# Gradle キャッシュ・ビルド成果物
+.gradle/
+build/
+app/build/
+
+# ローカル環境固有の設定（SDKパスなど）
+local.properties
+
+# Android Studio / IntelliJ 関連
+.idea/
+*.iml
+
+# VS Code 関連
+.vscode/
+
+# OS 自動生成ファイル
+.DS_Store
+Thumbs.db
+
+# 署名キー（誤って公開しないための保険）
+*.jks
+*.keystore

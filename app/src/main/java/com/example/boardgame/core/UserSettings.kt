@@ -12,4 +12,13 @@ class UserSettings(context: Context) {
     var drawMessage: String
         get() = prefs.getString("draw_message", "流局（山終了）") ?: "流局（山終了）"
         set(value) = prefs.edit().putString("draw_message", value.ifBlank { "流局（山終了）" }).apply()
+    var ruleFileName: String
+        get() = prefs.getString(KEY_RULE_FILE, DEFAULT_RULE_FILE) ?: DEFAULT_RULE_FILE
+        set(value) {
+            prefs.edit().putString(KEY_RULE_FILE, value).apply()
+        }
+    companion object {
+        private const val KEY_RULE_FILE = "rule_file_name"
+        const val DEFAULT_RULE_FILE = "Japan_majang.json"
+    }
 }

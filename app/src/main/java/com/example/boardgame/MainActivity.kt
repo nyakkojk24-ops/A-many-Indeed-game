@@ -28,9 +28,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val settings = UserSettings(this)
-        val ruleSet = YakuRuleLoader.load(this, "Japan_majang.json")
-        gameViewModel.setRuleSet(ruleSet)
         gameViewModel.applyMessages(settings.ronMessage, settings.drawMessage)
+        gameViewModel.setRuleSet(YakuRuleLoader.load(this, settings.ruleFileName))
 
         setContent {
             MaterialTheme {
@@ -52,10 +51,13 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(
                             initialRonMessage = settings.ronMessage,
                             initialDrawMessage = settings.drawMessage,
-                            onSave = { ronMsg, drawMsg ->
+                            initialRuleFile = settings.ruleFileName,
+                            onSave = { ronMsg, drawMsg, ruleFile ->
                                 settings.ronMessage = ronMsg
                                 settings.drawMessage = drawMsg
+                                settings.ruleFileName = ruleFile
                                 gameViewModel.applyMessages(settings.ronMessage, settings.drawMessage)
+                                gameViewModel.setRuleSet(YakuRuleLoader.load(this, ruleFile))
                                 currentScreen = AppScreen.MENU
                             },
                             onBack = {
