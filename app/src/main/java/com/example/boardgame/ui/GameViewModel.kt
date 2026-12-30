@@ -3,7 +3,7 @@ package com.example.boardgame.ui
 import com.example.boardgame.ai.CpuPlayer
 import com.example.boardgame.core.GameEngine
 import com.example.boardgame.core.GamePhase
-import com.example.boardgame.core.GameState
+import com.example.boardgame.core.GameState import com.example.boardgame.core.Suit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,7 +81,30 @@ class GameViewModel {
         _selectedTileId.value = null
         _gameState.value = engine.performPon(state, seatIndex = 0)
     }
-        private var ronResultMessage = "ロン和了！（おめでとう）"
+        /** 「カン」（大明槓）ボタンが押されたとき */
+    fun onClaimKan() {
+        val state = _gameState.value
+        if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return
+        _selectedTileId.value = null
+        _gameState.value = engine.performOpenKan(state, seatIndex = 0)
+    }
+
+    /** 「暗槓」ボタンが押されたとき */
+    fun onClosedKan(suit: Suit, number: Int) {
+        val state = _gameState.value
+        if (state.phase != GamePhase.DISCARD_PHASE) return
+        _selectedTileId.value = null
+        _gameState.value = engine.performClosedKan(state, seatIndex = 0, suit = suit, number = number)
+    }
+
+    /** 「加槓」ボタンが押されたとき */
+    fun onAddedKan(suit: Suit, number: Int) {
+        val state = _gameState.value
+        if (state.phase != GamePhase.DISCARD_PHASE) return
+        _selectedTileId.value = null
+        _gameState.value = engine.performAddedKan(state, seatIndex = 0, suit = suit, number = number)
+    }
+    private var ronResultMessage = "ロン和了！（おめでとう）"
     private var drawResultMessage = "流局（山終了）"
 
     /** 個人設定から保存した見出しを反映する */

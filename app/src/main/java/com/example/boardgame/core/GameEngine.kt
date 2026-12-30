@@ -152,10 +152,11 @@ class GameEngine(
         // 自分（seat 0）が他家の捨て牌にアクションできる場合は割り込み待ちにする
         if (currentPlayer.seatIndex != 0 && state.wall.isNotEmpty()) {
             val selfClaims = ClaimHelper.getAvailableClaims(baseNextState, 0)
-            if (selfClaims.any { it.type == ClaimType.RON || it.type == ClaimType.PON }) {
+            if (selfClaims.isNotEmpty()) {
                 return baseNextState.copy(phase = GamePhase.CLAIM_WAIT_PHASE)
             }
         }
+
 
 
 
@@ -226,6 +227,55 @@ class GameEngine(
             lastDiscardPlayerIndex = null
         )
     }
+
+    /** チーを実行し、ツモを挟まず自分の打牌フェーズへ移る */
+    fun performChi(state: GameState, seatIndex: Int, chiIndex: Int = 0): GameState {
+        if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return state
+        val discard = state.lastDiscardTile ?: return state
+        val discarder = state.lastDiscardPlayerIndex ?: return state
+
+        val chiOptions = ClaimHelper.getAvailableClaims(state, seatIndex)
+            .filter { it.type == ClaimType.CHI }
+        val chiOption = chiOptions.getOrNull(chiIndex) ?: return state
+
+        val usedIds = chiOption.tilesFromHand.map { it.id }.toSet()
+
+        val updatedPlayers = state.players.map { player ->
+            when (player.seatIndex) {
+                seatIndex -> {
+                    val newMeld = Meld(
+                        type = MeldType.CHI,
+                        tiles = (chiOption.tilesFromHand + discard).sorted(),
+                        calledFromIndex = discarder
+                    )
+                    player.copy(
+                        hand = player.hand.filterNot { it.id in usedIds },
+                        drawnTile = null,
+                        melds = player.melds + newMeld
+                    )
+                }
+                discarder -> {
+                    player.copy(
+                        discards = if (player.discards.lastOrNull()?.id == discard.id) {
+                            player.discards.dropLast(1)
+                        } else {
+                            player.discards
+                        }
+                    )
+                }
+                else -> player
+            }
+        }
+
+        return state.copy(
+            phase = GamePhase.DISCARD_PHASE,
+            players = updatedPlayers,
+            currentTurnIndex = seatIndex,
+            lastDiscardTile = null,
+            lastDiscardPlayerIndex = null
+        )
+    }
+    
     /** ロン和了を実行して1局を終了する */
     fun performRon(state: GameState, seatIndex: Int): GameState {
         if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return state
@@ -237,4 +287,149 @@ class GameEngine(
             currentTurnIndex = seatIndex
         )
     }
+        /** 現在の卓全体のカン回数（0〜4）を数える */
+    private fun totalKanCount(state: GameState): Int {
+        return state.players.sumOf { player ->
+            player.melds.count {
+                it.type == MeldType.OPEN_KAN ||
+                it.type == MeldType.CLOSED_KAN ||
+                it.type == MeldType.ADDED_KAN
+            }
+        }
+    }
+
+    /** 大明槓（ミンカン）：他家の捨て牌をカンして嶺上牌を引き、新ドラをめくる */
+    fun performOpenKan(state: GameState, seatIndex: Int): GameState {
+        if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return state
+        val kanCount = totalKanCount(state)
+        if (kanCount >= 4 || state.wall.isEmpty()) return state
+
+        val discard = state.lastDiscardTile ?: return state
+        val discarder = state.lastDiscardPlayerIndex ?: return state
+        val claims = ClaimHelper.getAvailableClaims(state, seatIndex)
+        val kanOption = claims.firstOrNull { it.type == ClaimType.OPEN_KAN } ?: return state
+
+        val usedIds = kanOption.tilesFromHand.map { it.id }.toSet()
+        val rinshanTile = state.deadWall.getOrNull(kanCount) ?: return state
+
+        val updatedPlayers = state.players.map { player ->
+            when (player.seatIndex) {
+                seatIndex -> {
+                    val newMeld = Meld(
+                        type = MeldType.OPEN_KAN,
+                        tiles = kanOption.tilesFromHand + discard,
+                        calledFromIndex = discarder
+                    )
+                    player.copy(
+                        hand = player.hand.filterNot { it.id in usedIds },
+                        drawnTile = rinshanTile,
+                        melds = player.melds + newMeld
+                    )
+                }
+                discarder -> {
+                    player.copy(
+                        discards = if (player.discards.lastOrNull()?.id == discard.id) {
+                            player.discards.dropLast(1)
+                        } else {
+                            player.discards
+                        }
+                    )
+                }
+                else -> player
+            }
+        }
+
+        val afterKan = state.copy(
+            phase = GamePhase.DISCARD_PHASE,
+            players = updatedPlayers,
+            currentTurnIndex = seatIndex,
+            wall = state.wall.dropLast(1),
+            lastDiscardTile = null,
+            lastDiscardPlayerIndex = null
+        )
+        return revealNextKanDora(afterKan)
+    }
+
+    /** 暗槓（アンカン）：自分のターンで同じ牌4枚をカンする（門前維持） */
+    fun performClosedKan(state: GameState, seatIndex: Int, suit: Suit, number: Int): GameState {
+        if (state.phase != GamePhase.DISCARD_PHASE) return state
+        if (state.currentTurnIndex != seatIndex) return state
+        val kanCount = totalKanCount(state)
+        if (kanCount >= 4 || state.wall.isEmpty()) return state
+
+        val player = state.players.getOrNull(seatIndex) ?: return state
+        val allTiles = if (player.drawnTile != null) player.hand + player.drawnTile else player.hand
+        val targets = allTiles.filter { it.suit == suit && it.number == number }
+        if (targets.size != 4) return state
+
+        val usedIds = targets.map { it.id }.toSet()
+        val rinshanTile = state.deadWall.getOrNull(kanCount) ?: return state
+
+        val updatedPlayers = state.players.map { p ->
+            if (p.seatIndex == seatIndex) {
+                val newMeld = Meld(
+                    type = MeldType.CLOSED_KAN,
+                    tiles = targets,
+                    calledFromIndex = null
+                )
+                p.copy(
+                    hand = allTiles.filterNot { it.id in usedIds }.sorted(),
+                    drawnTile = rinshanTile,
+                    melds = p.melds + newMeld
+                )
+            } else {
+                p
+            }
+        }
+
+        val afterKan = state.copy(
+            players = updatedPlayers,
+            wall = state.wall.dropLast(1)
+        )
+        return revealNextKanDora(afterKan)
+    }
+
+    /** 加槓（カカン）：既存のポンに4枚目を足してカンする */
+    fun performAddedKan(state: GameState, seatIndex: Int, suit: Suit, number: Int): GameState {
+        if (state.phase != GamePhase.DISCARD_PHASE) return state
+        if (state.currentTurnIndex != seatIndex) return state
+        val kanCount = totalKanCount(state)
+        if (kanCount >= 4 || state.wall.isEmpty()) return state
+
+        val player = state.players.getOrNull(seatIndex) ?: return state
+        val ponIndex = player.melds.indexOfFirst {
+            it.type == MeldType.PON && it.tiles.first().suit == suit && it.tiles.first().number == number
+        }
+        if (ponIndex == -1) return state
+
+        val allTiles = if (player.drawnTile != null) player.hand + player.drawnTile else player.hand
+        val addTile = allTiles.firstOrNull { it.suit == suit && it.number == number } ?: return state
+        val rinshanTile = state.deadWall.getOrNull(kanCount) ?: return state
+
+        val updatedMelds = player.melds.toMutableList()
+        val oldPon = updatedMelds[ponIndex]
+        updatedMelds[ponIndex] = oldPon.copy(
+            type = MeldType.ADDED_KAN,
+            tiles = oldPon.tiles + addTile
+        )
+
+        val updatedPlayers = state.players.map { p ->
+            if (p.seatIndex == seatIndex) {
+                p.copy(
+                    hand = allTiles.filterNot { it.id == addTile.id }.sorted(),
+                    drawnTile = rinshanTile,
+                    melds = updatedMelds
+                )
+            } else {
+                p
+            }
+        }
+
+        val afterKan = state.copy(
+            players = updatedPlayers,
+            wall = state.wall.dropLast(1)
+        )
+        return revealNextKanDora(afterKan)
+    }
+
 }

@@ -39,6 +39,7 @@ import com.example.boardgame.core.Wind
 import com.example.boardgame.core.WinChecker
 import com.example.boardgame.core.ClaimHelper
 import com.example.boardgame.core.ClaimType
+import com.example.boardgame.core.MeldType
 
 
 
@@ -156,6 +157,43 @@ fun GameScreen(viewModel: GameViewModel) {
                         state.remainingDraws >= 4 &&
                         canTenpai
 
+                                            // 暗槓できる牌（4枚揃い）
+                        val closedKanTarget = allTiles
+                            .groupBy { it.suit to it.number }
+                            .entries
+                            .firstOrNull { it.value.size == 4 }
+                            ?.key
+
+                        // 加槓できる牌（ポン済み＋同じ牌を所持）
+                        val addedKanTarget = me.melds
+                            .firstOrNull { meld ->
+                                meld.type == MeldType.PON &&
+                                allTiles.any { t ->
+                                    t.suit == meld.tiles.first().suit &&
+                                    t.number == meld.tiles.first().number
+                                }
+                            }
+                            ?.let { it.tiles.first().suit to it.tiles.first().number }
+
+                        if (!me.isRiichi && state.remainingDraws > 0) {
+                            closedKanTarget?.let { (suit, number) ->
+                                Button(
+                                    onClick = { viewModel.onClosedKan(suit, number) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8E24AA))
+                                ) {
+                                    Text("暗槓", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            addedKanTarget?.let { (suit, number) ->
+                                Button(
+                                    onClick = { viewModel.onAddedKan(suit, number) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8E24AA))
+                                ) {
+                                    Text("加槓", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -257,6 +295,14 @@ fun GameScreen(viewModel: GameViewModel) {
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFBC02D))
                     ) {
                         Text("ポン", color = Color(0xFF1B1B1B), fontWeight = FontWeight.Bold)
+                    }
+                }
+                                if (canKan) {
+                    Button(
+                        onClick = { viewModel.onClaimKan() },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8E24AA))
+                    ) {
+                        Text("カン", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
                 Button(onClick = { viewModel.onClaimSkip() }) {
