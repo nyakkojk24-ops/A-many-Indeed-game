@@ -13,6 +13,8 @@ import com.example.boardgame.ui.GameScreen
 import com.example.boardgame.ui.GameViewModel
 import com.example.boardgame.ui.MenuScreen
 import com.example.boardgame.ui.SettingsScreen
+import com.example.boardgame.core.YakuRuleLoader
+
 
 private enum class AppScreen {
     MENU,
@@ -26,6 +28,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val settings = UserSettings(this)
+        val ruleSet = YakuRuleLoader.load(this, "Japan_majang.json")
+        gameViewModel.setRuleSet(ruleSet)
         gameViewModel.applyMessages(settings.ronMessage, settings.drawMessage)
 
         setContent {

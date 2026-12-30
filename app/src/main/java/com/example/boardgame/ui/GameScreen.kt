@@ -55,6 +55,9 @@ fun GameScreen(viewModel: GameViewModel) {
     val leftCpu = state.players.getOrNull(3)
 
         val roundResultText by viewModel.roundResultText.collectAsState()
+        val lastYakuResult by viewModel.lastYakuResult.collectAsState()
+        val lastScoreResult by viewModel.lastScoreResult.collectAsState()
+
 
     // 割り込み待ちのとき、自分の可能なアクション一覧を取る
     val availableClaims = if (state.phase == GamePhase.CLAIM_WAIT_PHASE) {
@@ -95,6 +98,7 @@ fun GameScreen(viewModel: GameViewModel) {
             }
         }
     }
+    
 
     Box(
         modifier = Modifier
@@ -273,7 +277,7 @@ fun GameScreen(viewModel: GameViewModel) {
             }
         }
 
-        // ポン・スキップの割り込みボタン
+                // ロン・カン・ポン・チー・スキップの割り込みボタン
         if (state.phase == GamePhase.CLAIM_WAIT_PHASE) {
             Row(
                 modifier = Modifier
@@ -289,6 +293,14 @@ fun GameScreen(viewModel: GameViewModel) {
                         Text("ロン", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
+                if (canKan) {
+                    Button(
+                        onClick = { viewModel.onClaimKan() },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8E24AA))
+                    ) {
+                        Text("カン", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
                 if (canPon) {
                     Button(
                         onClick = { viewModel.onClaimPon() },
@@ -297,14 +309,24 @@ fun GameScreen(viewModel: GameViewModel) {
                         Text("ポン", color = Color(0xFF1B1B1B), fontWeight = FontWeight.Bold)
                     }
                 }
-                                if (canKan) {
+
+                // ★ここがチーボタン（複数パターンあるときは自動で2つ以上並ぶ）
+                val chiOptions = availableClaims.filter { it.type == ClaimType.CHI }
+                chiOptions.forEachIndexed { index, option ->
+                    val label = if (chiOptions.size == 1) {
+                        "チー"
+                    } else {
+                        val nums = option.tilesFromHand.sortedBy { it.number }.joinToString("・") { it.number.toString() }
+                        "チー($nums)"
+                    }
                     Button(
-                        onClick = { viewModel.onClaimKan() },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8E24AA))
+                        onClick = { viewModel.onClaimChi(index) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF03A9F4))
                     ) {
-                        Text("カン", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(label, color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
+
                 Button(onClick = { viewModel.onClaimSkip() }) {
                     Text("スキップ")
                 }
@@ -323,7 +345,7 @@ fun GameScreen(viewModel: GameViewModel) {
                     shape = RoundedCornerShape(12.dp),
                     color = Color(0xFF263238)
                 ) {
-                    Column(
+                                        Column(
                         modifier = Modifier.padding(28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -333,11 +355,80 @@ fun GameScreen(viewModel: GameViewModel) {
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // ロン和了時の役一覧と点数
+                        lastYakuResult?.let { eval ->
+                            Spacer(modifier = Modifier.height(12.dp))
+                            eval.yakuList.forEach { yaku ->
+                                Row(
+                                    modifier = Modifier.width(240.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(yaku.name, color = Color(0xFFE0E0E0), fontSize = 14.sp)
+                                    Text(
+                                        text = if (yaku.isYakuman) "役満" else "${yaku.han}飜",
+                                        color = Color(0xFFFFE082),
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            }
+                            if (eval.doraCount > 0) {
+                                Row(
+                                    modifier = Modifier.width(240.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("ドラ", color = Color(0xFFE0E0E0), fontSize = 14.sp)
+                                    Text("${eval.doraCount}飜", color = Color(0xFFFFE082), fontSize = 14.sp)
+                                }
+                            }
+                            if (eval.redDoraCount > 0) {
+                                Row(
+                                    modifier = Modifier.width(240.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("赤ドラ", color = Color(0xFFE0E0E0), fontSize = 14.sp)
+                                    Text("${eval.redDoraCount}飜", color = Color(0xFFFF8A80), fontSize = 14.sp)
+                                }
+                            }
+                            if (eval.uraDoraCount > 0) {
+                                Row(
+                                    modifier = Modifier.width(240.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("裏ドラ", color = Color(0xFFE0E0E0), fontSize = 14.sp)
+                                    Text("${eval.uraDoraCount}飜", color = Color(0xFFFFE082), fontSize = 14.sp)
+                                }
+                            }
+                        }
+
+                        lastScoreResult?.let { score ->
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "${evalLabelText(lastYakuResult?.label, score.label)}  ${score.displayText}",
+                                color = Color(0xFFFFD54F),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+
+                        // 裏ドラ表示牌
+                        if (state.uraDoraIndicators.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text("裏ドラ表示", color = Color(0xFFFFE082), fontSize = 12.sp)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                state.uraDoraIndicators.forEach { ura ->
+                                    TileView(tile = ura, width = 28.dp, height = 39.dp)
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
                         Button(onClick = { viewModel.restartMatch() }) {
                             Text("もう一度遊ぶ")
                         }
                     }
+
                 }
             }
         }
@@ -571,4 +662,8 @@ private fun CenterBoardWithDiscards(
             }
         }
     }
+    private fun evalLabelText(yakuLabel: String?, scoreLabel: String): String {
+        return if (!yakuLabel.isNullOrBlank() && yakuLabel.contains("役満")) yakuLabel else scoreLabel
+    }
+
 }

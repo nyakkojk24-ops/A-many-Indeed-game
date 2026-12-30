@@ -1,0 +1,9 @@
+{
+  "ruleId": "japan_original_1",
+  "displayName": "日本麻雀（オリジナル1）",
+  "extends": "Japan_majang.json",
+  "yaku": [
+    { "id": "tanyao", "hanClosed": 2, "hanOpen": 1 },
+    { "id": "riichi", "enabled": false }
+  ]
+}

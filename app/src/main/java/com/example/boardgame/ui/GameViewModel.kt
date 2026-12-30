@@ -3,7 +3,14 @@ package com.example.boardgame.ui
 import com.example.boardgame.ai.CpuPlayer
 import com.example.boardgame.core.GameEngine
 import com.example.boardgame.core.GamePhase
-import com.example.boardgame.core.GameState import com.example.boardgame.core.Suit
+import com.example.boardgame.core.GameState 
+import com.example.boardgame.core.Suit
+import com.example.boardgame.core.RuleSet
+import com.example.boardgame.core.ScoreCalculator
+import com.example.boardgame.core.ScoreResult
+import com.example.boardgame.core.Wind
+import com.example.boardgame.core.YakuEvaluationResult
+import com.example.boardgame.core.YakuEvaluator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -12,6 +19,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import com.example.boardgame.core.RuleSet
+import com.example.boardgame.core.ScoreCalculator
+import com.example.boardgame.core.ScoreResult
+import com.example.boardgame.core.Wind
+import com.example.boardgame.core.YakuEvaluationResult
+import com.example.boardgame.core.YakuEvaluator
 
 class GameViewModel {
     private val engine = GameEngine(useRedDora = true)
@@ -35,6 +48,8 @@ class GameViewModel {
 
     /** 新しい対局を最初から始める */
     fun restartMatch() {
+        _lastYakuResult.value = null
+        _lastScoreResult.value = null
         _roundResultText.value = drawResultMessage
         _selectedTileId.value = null
         _isRiichiMode.value = false
@@ -81,6 +96,13 @@ class GameViewModel {
         _selectedTileId.value = null
         _gameState.value = engine.performPon(state, seatIndex = 0)
     }
+        /** 「チー」ボタンが押されたとき */
+    fun onClaimChi(chiIndex: Int = 0) {
+        val state = _gameState.value
+        if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return
+        _selectedTileId.value = null
+        _gameState.value = engine.performChi(state, seatIndex = 0, chiIndex = chiIndex)
+    }
         /** 「カン」（大明槓）ボタンが押されたとき */
     fun onClaimKan() {
         val state = _gameState.value
@@ -118,10 +140,38 @@ class GameViewModel {
     fun onClaimRon() {
         val state = _gameState.value
         if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return
+        val winningTile = state.lastDiscardTile ?: return
+
         _selectedTileId.value = null
         _roundResultText.value = ronResultMessage
-        _gameState.value = engine.performRon(state, seatIndex = 0)
+
+        val nextState = engine.performRon(state, seatIndex = 0)
+        _gameState.value = nextState
+
+        val ruleSet = currentRuleSet
+        val winner = nextState.players.getOrNull(0)
+        if (ruleSet != null && winner != null) {
+            val eval = YakuEvaluator.evaluate(
+                player = winner,
+                winningTile = winningTile,
+                state = nextState,
+                ruleSet = ruleSet,
+                isTsumo = false
+            )
+            val score = ScoreCalculator.calculate(
+                han = eval.totalHan,
+                fu = 30, // ひとまず30符固定（あとで符計算を精密化）
+                isDealer = (winner.wind == Wind.EAST),
+                isTsumo = false,
+                yakumanMultiplier = eval.yakumanMultiplier,
+                kiriageMangan = ruleSet.scoring.kiriageMangan
+            )
+            _lastYakuResult.value = eval
+            _lastScoreResult.value = score
+        }
     }
+
+
 
 
     /** 「スキップ」ボタンが押されたとき */
@@ -167,8 +217,37 @@ class GameViewModel {
             }
         }
     }
+        private var currentRuleSet: RuleSet? = null
+
+    /** 和了時の役判定結果（流局時は null） */
+    private val _lastYakuResult = MutableStateFlow<YakuEvaluationResult?>(null)
+    val lastYakuResult: StateFlow<YakuEvaluationResult?> = _lastYakuResult.asStateFlow()
+
+    /** 和了時の点数計算結果（流局時は null） */
+    private val _lastScoreResult = MutableStateFlow<ScoreResult?>(null)
+    val lastScoreResult: StateFlow<ScoreResult?> = _lastScoreResult.asStateFlow()
+
+    /** JSONから読み込んだルールセットをセットする */
+    fun setRuleSet(ruleSet: RuleSet) {
+        currentRuleSet = ruleSet
+    }
     /** 終了時の表示メッセージ（例：「ロン和了！」「流局（山終了）」） */
     private val _roundResultText = MutableStateFlow("流局（山終了）")
     val roundResultText: StateFlow<String> = _roundResultText.asStateFlow()
+
+        private var currentRuleSet: RuleSet? = null
+
+    /** 和了時の役判定結果（流局時は null） */
+    private val _lastYakuResult = MutableStateFlow<YakuEvaluationResult?>(null)
+    val lastYakuResult: StateFlow<YakuEvaluationResult?> = _lastYakuResult.asStateFlow()
+
+    /** 和了時の点数計算結果（流局時は null） */
+    private val _lastScoreResult = MutableStateFlow<ScoreResult?>(null)
+    val lastScoreResult: StateFlow<ScoreResult?> = _lastScoreResult.asStateFlow()
+
+    /** JSONから読み込んだルールセットをセットする */
+    fun setRuleSet(ruleSet: RuleSet) {
+        currentRuleSet = ruleSet
+    }
 
 }

@@ -1,0 +1,63 @@
+{
+  "ruleId": "japan_standard",
+  "displayName": "日本麻雀（通常）",
+  "extends": null,
+  "scoring": {
+    "kiriageMangan": false,
+    "allowIncompatibleYakuStacking": false,
+    "allowYakumanWithRegularYaku": false,
+    "kazoeYakuman": {
+      "enabled": true,
+      "minHan": 13,
+      "stepHan": null,
+      "maxMultiplier": 1
+    }
+  },
+  "yaku": [
+    { "id": "riichi",         "name": "立直",           "hanClosed": 1, "hanOpen": 0, "enabled": true, "isYakuman": false },
+    { "id": "ippatsu",        "name": "一発",           "hanClosed": 1, "hanOpen": 0, "enabled": true, "isYakuman": false },
+    { "id": "menzen_tsumo",   "name": "門前清自摸和",   "hanClosed": 1, "hanOpen": 0, "enabled": true, "isYakuman": false },
+    { "id": "pinfu",          "name": "平和",           "hanClosed": 1, "hanOpen": 0, "enabled": true, "isYakuman": false },
+    { "id": "tanyao",         "name": "断么九",         "hanClosed": 1, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "iipeiko",        "name": "一盃口",         "hanClosed": 1, "hanOpen": 0, "enabled": true, "isYakuman": false },
+    { "id": "yakuhai_haku",   "name": "役牌 白",        "hanClosed": 1, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "yakuhai_hatsu",  "name": "役牌 發",        "hanClosed": 1, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "yakuhai_chun",   "name": "役牌 中",        "hanClosed": 1, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "yakuhai_round",  "name": "場風牌",         "hanClosed": 1, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "yakuhai_seat",   "name": "自風牌",         "hanClosed": 1, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "rinshan",        "name": "嶺上開花",       "hanClosed": 1, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "chankan",        "name": "槍槓",           "hanClosed": 1, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "haitei",         "name": "海底",           "hanClosed": 1, "hanOpen": 1, "enabled": true, "isYakuman": false },
+
+    { "id": "double_riichi",  "name": "ダブルリーチ",   "hanClosed": 2, "hanOpen": 0, "enabled": true, "isYakuman": false },
+    { "id": "sanshoku_doujun","name": "三色同順",       "hanClosed": 2, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "sanshoku_douko", "name": "三色同刻",       "hanClosed": 2, "hanOpen": 2, "enabled": true, "isYakuman": false },
+    { "id": "ittsu",          "name": "一気通貫",       "hanClosed": 2, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "chanta",         "name": "全帯么",         "hanClosed": 2, "hanOpen": 1, "enabled": true, "isYakuman": false },
+    { "id": "toitoi",         "name": "対々和",         "hanClosed": 2, "hanOpen": 2, "enabled": true, "isYakuman": false },
+    { "id": "sanankou",       "name": "三暗刻",         "hanClosed": 2, "hanOpen": 2, "enabled": true, "isYakuman": false },
+    { "id": "sankantsu",      "name": "三槓子",         "hanClosed": 2, "hanOpen": 2, "enabled": true, "isYakuman": false },
+    { "id": "honroutou",      "name": "混老頭",         "hanClosed": 2, "hanOpen": 2, "enabled": true, "isYakuman": false },
+    { "id": "shousangen",     "name": "小三元",         "hanClosed": 2, "hanOpen": 2, "enabled": true, "isYakuman": false },
+    { "id": "chitoitsu",      "name": "七対子",         "hanClosed": 2, "hanOpen": 0, "enabled": true, "isYakuman": false },
+
+    { "id": "honitsu",        "name": "混一色",         "hanClosed": 3, "hanOpen": 2, "enabled": true, "isYakuman": false },
+    { "id": "junchan",        "name": "純全帯么",       "hanClosed": 3, "hanOpen": 2, "enabled": true, "isYakuman": false },
+    { "id": "ryanpeiko",      "name": "二盃口",         "hanClosed": 3, "hanOpen": 0, "enabled": true, "isYakuman": false },
+
+    { "id": "chinitsu",       "name": "清一色",         "hanClosed": 6, "hanOpen": 5, "enabled": true, "isYakuman": false },
+
+    { "id": "suuankou",       "name": "四暗刻",         "hanClosed": 13, "hanOpen": 0,  "enabled": true, "isYakuman": true },
+    { "id": "daisangen",      "name": "大三元",         "hanClosed": 13, "hanOpen": 13, "enabled": true, "isYakuman": true },
+    { "id": "kokushi",        "name": "国士無双",       "hanClosed": 13, "hanOpen": 0,  "enabled": true, "isYakuman": true },
+    { "id": "suushiihou",     "name": "四喜和",         "hanClosed": 13, "hanOpen": 13, "enabled": true, "isYakuman": true },
+    { "id": "tsuuiisou",      "name": "字一色",         "hanClosed": 13, "hanOpen": 13, "enabled": true, "isYakuman": true },
+    { "id": "ryuuiisou",      "name": "緑一色",         "hanClosed": 13, "hanOpen": 13, "enabled": true, "isYakuman": true },
+    { "id": "chinroutou",     "name": "清老頭",         "hanClosed": 13, "hanOpen": 13, "enabled": true, "isYakuman": true },
+    { "id": "suukantsu",      "name": "四槓子",         "hanClosed": 13, "hanOpen": 13, "enabled": true, "isYakuman": true },
+    { "id": "chuuren",        "name": "九連宝燈",       "hanClosed": 13, "hanOpen": 0,  "enabled": true, "isYakuman": true },
+    { "id": "tenhou",         "name": "天和",           "hanClosed": 13, "hanOpen": 0,  "enabled": true, "isYakuman": true },
+    { "id": "chiihou",        "name": "地和",           "hanClosed": 13, "hanOpen": 0,  "enabled": true, "isYakuman": true }
+  ]
+}
+
