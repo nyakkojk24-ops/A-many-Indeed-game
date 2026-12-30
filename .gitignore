@@ -1,5 +1,6 @@
 # Gradle キャッシュ・ビルド成果物
 .gradle/
+.kotlin/
 build/
 app/build/
 

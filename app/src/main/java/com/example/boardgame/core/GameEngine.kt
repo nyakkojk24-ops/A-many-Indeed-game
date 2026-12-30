@@ -298,6 +298,29 @@ class GameEngine(
         }
     }
 
+    /** ツモ和了を実行してラウンドを終了する */
+    fun performTsumo(state: GameState, seatIndex: Int): GameState {
+        if (state.phase != GamePhase.DISCARD_PHASE || state.currentTurnIndex != seatIndex) {
+            return state
+        }
+        val player = state.players.getOrNull(seatIndex) ?: return state
+        if (player.drawnTile == null) return state
+
+        // リーチ中なら、現在の表ドラ数と同じだけ裏ドラ表示牌をめくる
+        val newUraDora = if (player.isRiichi) {
+            state.doraIndicators.indices.mapNotNull { i ->
+                state.deadWall.getOrNull(5 + i * 2)
+            }
+        } else {
+            state.uraDoraIndicators
+        }
+
+        return state.copy(
+            phase = GamePhase.ROUND_END,
+            uraDoraIndicators = newUraDora
+        )
+    }
+
     /** 大明槓（ミンカン）：他家の捨て牌をカンして嶺上牌を引き、新ドラをめくる */
     fun performOpenKan(state: GameState, seatIndex: Int): GameState {
         if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return state

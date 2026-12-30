@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "MyBoardGame"
 include(":app")
+include(":desktop")

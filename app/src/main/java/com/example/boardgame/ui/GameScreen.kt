@@ -332,6 +332,23 @@ fun GameScreen(viewModel: GameViewModel) {
                 }
             }
         }
+            // 自分のターンでツモ和了できるときの「ツモ」ボタン
+        if (state.phase == GamePhase.DISCARD_PHASE && state.currentTurnIndex == 0 && viewModel.canTsumo(state)) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 110.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Button(
+                    onClick = { viewModel.onTsumo() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD50000))
+                ) {
+                    Text("ツモ", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        
 
         // 流局・終了時のオーバーレイ
         if (state.phase == GamePhase.ROUND_END || state.phase == GamePhase.MATCH_END) {

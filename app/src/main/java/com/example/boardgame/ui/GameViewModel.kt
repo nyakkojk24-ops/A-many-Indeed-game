@@ -1,5 +1,6 @@
 package com.example.boardgame.ui
 
+import com.example.boardgame.core.WinChecker // 先頭に追加
 import com.example.boardgame.ai.CpuPlayer
 import com.example.boardgame.core.GameEngine
 import com.example.boardgame.core.GamePhase
@@ -165,7 +166,60 @@ class GameViewModel {
         }
     }
 
+    /** 自分（seat 0）が現在ツモ和了できるか判定する */
+    fun canTsumo(state: GameState = _gameState.value): Boolean {
+        if (state.phase != GamePhase.DISCARD_PHASE || state.currentTurnIndex != 0) return false
+        val player = state.players.getOrNull(0) ?: return false
+        val drawnTile = player.drawnTile ?: return false
+        val ruleSet = currentRuleSet ?: return false
 
+        // まず本当に和了形（4面子1雀頭・七対子・国士無双）になっているか確認
+        if (!WinChecker.isWinningHand(player.hand + drawnTile, player.melds.size)) {
+            return false
+        }
+
+        val eval = YakuEvaluator.evaluate(
+            player = player,
+            winningTile = drawnTile,
+            state = state,
+            ruleSet = ruleSet,
+            isTsumo = true
+        )
+        return eval.yakuList.isNotEmpty()
+    }
+
+    /** 「ツモ」ボタンが押されたとき */
+    fun onTsumo() {
+        val state = _gameState.value
+        if (state.phase != GamePhase.DISCARD_PHASE || state.currentTurnIndex != 0) return
+        val winner = state.players.getOrNull(0) ?: return
+        val winningTile = winner.drawnTile ?: return
+        val ruleSet = currentRuleSet ?: return
+
+        _selectedTileId.value = null
+        _roundResultText.value = "ツモ和了！"
+
+        val nextState = engine.performTsumo(state, seatIndex = 0)
+        _gameState.value = nextState
+
+        val eval = YakuEvaluator.evaluate(
+            player = winner,
+            winningTile = winningTile,
+            state = nextState,
+            ruleSet = ruleSet,
+            isTsumo = true
+        )
+        val score = ScoreCalculator.calculate(
+            han = eval.totalHan,
+            fu = 30, // ひとまず30符固定（あとで符計算を精密化）
+            isDealer = (winner.wind == Wind.EAST),
+            isTsumo = true,
+            yakumanMultiplier = eval.yakumanMultiplier,
+            kiriageMangan = ruleSet.scoring.kiriageMangan
+        )
+        _lastYakuResult.value = eval
+        _lastScoreResult.value = score
+    }
 
 
     /** 「スキップ」ボタンが押されたとき */
