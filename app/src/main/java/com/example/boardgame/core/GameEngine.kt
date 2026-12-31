@@ -199,7 +199,9 @@ class GameEngine(
 
     /** ポンを実行し、ツモを挟まず自分の打牌フェーズへ移る */
     fun performPon(state: GameState, seatIndex: Int): GameState {
-        if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return state
+        if (state.phase != GamePhase.CLAIM_WAIT_PHASE &&
+            state.phase != GamePhase.DRAW_PHASE
+        ) return state
         val discard = state.lastDiscardTile ?: return state
         val discarder = state.lastDiscardPlayerIndex ?: return state
 

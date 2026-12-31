@@ -77,6 +77,7 @@ class GameViewModel {
             } else {
                 _gameState.value = engine.discardTile(state, tileId)
             }
+            handleCpuClaimsIfNeeded()
             proceedTurnIfNeeded()
         } else {
             // 1回目タップで選択
@@ -262,9 +263,44 @@ class GameViewModel {
                     currentPlayer.drawnTile?.id
                 } ?: break
                 _gameState.value = engine.discardTile(_gameState.value, discardId)
+                handleCpuClaimsIfNeeded()
             }
         }
     }
+    /** 捨て牌のあと、CPUがロンまたはポンできるなら実行する（trueを返したら割り込み発生） */
+    private fun handleCpuClaimsIfNeeded(): Boolean {
+        val state = _gameState.value
+        if (state.phase == GamePhase.CLAIM_WAIT_PHASE ||
+            state.phase == GamePhase.ROUND_END ||
+            state.phase == GamePhase.MATCH_END
+        ) return false
+
+        val discarder = state.lastDiscardPlayerIndex ?: return false
+        val cpuSeats = state.players.filter { it.isCpu && it.seatIndex != discarder }
+
+        // 1. まずロンを最優先でチェック
+        for (cpu in cpuSeats) {
+            val claim = cpuPlayer.chooseClaim(state, cpu.seatIndex) ?: continue
+            if (claim.type == com.example.boardgame.core.ClaimType.RON) {
+                val discard = state.lastDiscardTile ?: continue
+                _roundResultText.value = "${cpu.name} がロン和了！"
+                _gameState.value = state.copy(phase = GamePhase.ROUND_END)
+                return true
+            }
+        }
+
+        // 2. ロンがいなければポンをチェック
+        for (cpu in cpuSeats) {
+            val claim = cpuPlayer.chooseClaim(state, cpu.seatIndex) ?: continue
+            if (claim.type == com.example.boardgame.core.ClaimType.PON) {
+                _gameState.value = engine.performPon(state, cpu.seatIndex)
+                return true
+            }
+        }
+
+        return false
+    }
+    
         private var currentRuleSet: RuleSet? = null
 
     private val _roundResultText = MutableStateFlow("流局（山終了）")
