@@ -281,6 +281,17 @@ class GameViewModel {
     /** JSONから読み込んだルールセットをセットする */
     fun setRuleSet(ruleSet: RuleSet) {
         currentRuleSet = ruleSet
+        engine.setTableRule(ruleSet.table)
+    }
+    /** 現在のルールで北抜きが有効か */
+    fun isNorthDoraEnabled(): Boolean = currentRuleSet?.table?.northDora == true
+
+    /** 「北抜き」ボタンが押されたとき */
+    fun onNorthDora() {
+        val state = _gameState.value
+        if (state.phase != GamePhase.DISCARD_PHASE || state.currentTurnIndex != 0) return
+        _selectedTileId.value = null
+        _gameState.value = engine.performNorthDora(state, seatIndex = 0)
     }
 
 }

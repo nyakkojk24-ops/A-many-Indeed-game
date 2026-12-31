@@ -2,6 +2,17 @@
   "ruleId": "japan_original_1",
   "displayName": "日本麻雀（オリジナル1）",
   "extends": "Japan_majang.json",
+  "scoring": {
+    "kiriageMangan": true,
+    "allowIncompatibleYakuStacking": true,
+    "allowYakumanWithRegularYaku": true,
+    "kazoeYakuman": {
+      "enabled": true,
+      "minHan": 13,
+      "stepHan": 13,
+      "maxMultiplier": null
+    }
+  },
   "yaku": [
     { "id": "tanyao", "hanClosed": 2, "hanOpen": 1 },
     { "id": "riichi", "enabled": false }

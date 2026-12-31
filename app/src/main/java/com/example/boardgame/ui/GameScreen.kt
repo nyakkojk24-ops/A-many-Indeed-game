@@ -49,10 +49,11 @@ fun GameScreen(viewModel: GameViewModel) {
     val selectedTileId by viewModel.selectedTileId.collectAsState()
     val isRiichiMode by viewModel.isRiichiMode.collectAsState()
 
+    val isSanma = state.players.size == 3
     val self = state.players.getOrNull(0)
     val rightCpu = state.players.getOrNull(1)
-    val topCpu = state.players.getOrNull(2)
-    val leftCpu = state.players.getOrNull(3)
+    val topCpu = if (isSanma) null else state.players.getOrNull(2)
+    val leftCpu = if (isSanma) state.players.getOrNull(2) else state.players.getOrNull(3)
 
         val roundResultText by viewModel.roundResultText.collectAsState()
         val lastYakuResult by viewModel.lastYakuResult.collectAsState()
@@ -197,6 +198,18 @@ fun GameScreen(viewModel: GameViewModel) {
                                 }
                             }
                         }
+                        val canNorthDora = viewModel.isNorthDoraEnabled() &&
+                            state.remainingDraws > 0 &&
+                            allTiles.any { it.suit == com.example.boardgame.core.Suit.HONOR && it.number == 4 }
+
+                        if (canNorthDora) {
+                            Button(
+                                onClick = { viewModel.onNorthDora() },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00897B))
+                            ) {
+                                Text("北抜き", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -273,6 +286,14 @@ fun GameScreen(viewModel: GameViewModel) {
                         Spacer(modifier = Modifier.width(18.dp))
                         MeldArea(melds = me.melds)
                     }
+                    if (me.nukidora.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            me.nukidora.forEach { tile ->
+                                TileView(tile = tile, width = 28.dp, height = 39.dp)
+                            }
+                        }
+                    }
                 }
             }
             // 上（対面CPU）の副露
@@ -336,6 +357,7 @@ fun GameScreen(viewModel: GameViewModel) {
                         Text("カン", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
+
                 if (canPon) {
                     Button(
                         onClick = { viewModel.onClaimPon() },

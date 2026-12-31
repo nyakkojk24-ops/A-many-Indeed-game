@@ -1,0 +1,9 @@
+{
+  "ruleId": "japan_sanma_no_loss",
+  "displayName": "日本麻雀（三人麻雀・ツモ損なし）",
+  "extends": "Japan_sanma.json",
+  "table": {
+    "tsumoLoss": false
+  },
+  "yaku": []
+}

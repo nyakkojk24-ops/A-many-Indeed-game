@@ -1,5 +1,6 @@
 package com.example.boardgame.core
 
+import com.example.boardgame.core.TableRule
 import android.content.Context
 import org.json.JSONObject
 
@@ -94,6 +95,26 @@ object YakuRuleLoader {
 
         } else {
             baseScoring
+        }
+
+        val baseTable = baseRuleSet?.table ?: TableRule()
+        val tableObj = root.optJSONObject("table")
+        val mergedTable = if (tableObj != null) {
+            val excludeArr = tableObj.optJSONArray("excludeManzu")
+            val mergedExclude = if (excludeArr != null) {
+                (0 until excludeArr.length()).map { excludeArr.getInt(it) }
+            } else {
+                baseTable.excludeManzu
+            }
+            TableRule(
+                playerCount = if (tableObj.has("playerCount")) tableObj.getInt("playerCount") else baseTable.playerCount,
+                excludeManzu = mergedExclude,
+                allowChi = if (tableObj.has("allowChi")) tableObj.getBoolean("allowChi") else baseTable.allowChi,
+                northDora = if (tableObj.has("northDora")) tableObj.getBoolean("northDora") else baseTable.northDora,
+                tsumoLoss = if (tableObj.has("tsumoLoss")) tableObj.getBoolean("tsumoLoss") else baseTable.tsumoLoss
+            )
+        } else {
+            baseTable
         }
 
         return RuleSet(

@@ -25,7 +25,9 @@ fun SettingsScreen(
 
     val ruleOptions = listOf(
         "Japan_majang.json" to "日本麻雀（通常）",
-        "Japan_majang_Original1.json" to "日本麻雀（オリジナル1：排他解除・数え倍役満）"
+        "Japan_majang_Original1.json" to "日本麻雀（オリジナル1：排他解除・数え倍役満）",
+        "Japan_sanma.json" to "三人麻雀（北抜きあり・ツモ損あり）",
+        "Japan_sanma_no_loss.json" to "三人麻雀（北抜きあり・ツモ損なし）"
     )
 
     Surface(

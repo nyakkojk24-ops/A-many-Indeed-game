@@ -1,0 +1,13 @@
+{
+  "ruleId": "japan_sanma",
+  "displayName": "日本麻雀（三人麻雀・ツモ損あり）",
+  "extends": "Japan_majang.json",
+  "table": {
+    "playerCount": 3,
+    "excludeManzu": [2, 3, 4, 5, 6, 7, 8],
+    "allowChi": false,
+    "northDora": true,
+    "tsumoLoss": true
+  },
+  "yaku": []
+}

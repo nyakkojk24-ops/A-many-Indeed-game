@@ -17,7 +17,11 @@ object ClaimHelper {
     /**
      * 他家の捨て牌に対して、seatIndex のプレイヤーが選べる鳴き・ロン一覧を返す
      */
-    fun getAvailableClaims(state: GameState, seatIndex: Int): List<ClaimOption> {
+    fun getAvailableClaims(
+        state: GameState,
+        seatIndex: Int,
+        allowChi: Boolean = true
+    ): List<ClaimOption> {
         val discard = state.lastDiscardTile ?: return emptyList()
         val discarder = state.lastDiscardPlayerIndex ?: return emptyList()
         if (seatIndex == discarder) return emptyList()
@@ -57,9 +61,9 @@ object ClaimHelper {
             )
         }
 
-        // 4. チー（上家の捨て牌のみ、数牌のみ）
-        val isFromLeft = (discarder + 1) % 4 == seatIndex
-        if (isFromLeft && discard.suit != Suit.HONOR) {
+        // 4. チー（allowChi が true かつ上家の捨て牌のみ、数牌のみ）
+        val isFromLeft = (discarder + 1) % state.players.size == seatIndex
+        if (allowChi && isFromLeft && discard.suit != Suit.HONOR) {
             val n = discard.number
             val combos = listOf(
                 Pair(n - 2, n - 1),

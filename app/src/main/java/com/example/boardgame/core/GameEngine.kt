@@ -6,18 +6,30 @@ class GameEngine(
     private val useRedDora: Boolean = true,
     private val random: Random = Random.Default
 ) {
-    /** 対局の初期状態（プレイヤー4人＋東1局開始）を作る */
-    fun startNewMatch(playerNames: List<String> = listOf("あなた", "CPU 1", "CPU 2", "CPU 3")): GameState {
-        require(playerNames.size == 4) { "プレイヤーは4人必要です" }
+    private var tableRule: TableRule = TableRule()
 
-        val winds = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH)
-        val players = playerNames.mapIndexed { index, name ->
+    fun setTableRule(rule: TableRule) {
+        tableRule = rule
+    }
+    /** 対局の初期状態（プレイヤー4人＋東1局開始）を作る */
+    fun startNewMatch(playerNames: List<String>? = null): GameState {
+        val count = tableRule.playerCount
+        val names = playerNames ?: if (count == 3) {
+            listOf("あなた", "CPU 1", "CPU 2")
+        } else {
+            listOf("あなた", "CPU 1", "CPU 2", "CPU 3")
+        }
+        require(names.size == count) { "プレイヤーは${count}人必要です" }
+
+        val winds = listOf(Wind.EAST, Wind.SOUTH, Wind.WEST, Wind.NORTH).take(count)
+        val initialScore = if (count == 3) 35000 else 25000
+        val players = names.mapIndexed { index, name ->
             PlayerState(
                 seatIndex = index,
                 name = name,
                 isCpu = index != 0,
                 wind = winds[index],
-                score = 25000
+                score = initialScore
             )
         }
 
@@ -32,7 +44,10 @@ class GameEngine(
 
     /** 1局を開始する（洗牌・王牌切り分け・配牌・親の第一ツモ前まで） */
     fun startRound(state: GameState, dealerIndex: Int = 0): GameState {
-        val shuffled = Tile.createFullSet(useRedDora).shuffled(random)
+        val baseTiles = Tile.createFullSet(useRedDora).filterNot { tile ->
+            tile.suit == Suit.MAN && tile.number in tableRule.excludeManzu
+        }
+        val shuffled = baseTiles.shuffled(random)
         val deadWall = shuffled.takeLast(14)
         val liveWall = shuffled.dropLast(14).toMutableList()
         val doraIndicators = listOf(deadWall[4])
@@ -151,16 +166,17 @@ class GameEngine(
 
         // 自分（seat 0）が他家の捨て牌にアクションできる場合は割り込み待ちにする
         if (currentPlayer.seatIndex != 0 && state.wall.isNotEmpty()) {
-            val selfClaims = ClaimHelper.getAvailableClaims(baseNextState, 0)
+            val selfClaims = ClaimHelper.getAvailableClaims(
+                baseNextState,
+                0,
+                allowChi = tableRule.allowChi
+            )
             if (selfClaims.isNotEmpty()) {
                 return baseNextState.copy(phase = GamePhase.CLAIM_WAIT_PHASE)
             }
         }
 
-
-
-
-        val nextTurn = (state.currentTurnIndex + 1) % 4
+        val nextTurn = (state.currentTurnIndex + 1) % state.players.size
         val nextPhase = if (state.wall.isEmpty()) GamePhase.ROUND_END else GamePhase.DRAW_PHASE
 
         return baseNextState.copy(
@@ -173,7 +189,7 @@ class GameEngine(
     fun skipClaim(state: GameState): GameState {
         if (state.phase != GamePhase.CLAIM_WAIT_PHASE) return state
         val discarder = state.lastDiscardPlayerIndex ?: state.currentTurnIndex
-        val nextTurn = (discarder + 1) % 4
+        val nextTurn = (discarder + 1) % state.players.size
         val nextPhase = if (state.wall.isEmpty()) GamePhase.ROUND_END else GamePhase.DRAW_PHASE
         return state.copy(
             phase = nextPhase,
@@ -466,5 +482,42 @@ class GameEngine(
             doraIndicators = state.doraIndicators + newIndicator
         )
     }
+    /** 三人麻雀の「北抜き（ペー抜き）」を実行して嶺上牌を引く */
+    fun performNorthDora(state: GameState, seatIndex: Int): GameState {
+        if (!tableRule.northDora) return state
+        if (state.phase != GamePhase.DISCARD_PHASE || state.currentTurnIndex != seatIndex) return state
+        if (state.wall.isEmpty()) return state
 
+        val player = state.players.getOrNull(seatIndex) ?: return state
+        val allTiles = if (player.drawnTile != null) player.hand + player.drawnTile else player.hand
+        val northTile = allTiles.firstOrNull { it.suit == Suit.HONOR && it.number == 4 } ?: return state
+
+        // 嶺上牌（すでにカン＋北抜きされた枚数ぶんの次を使う）
+        val usedRinshan = state.players.sumOf { p ->
+            p.melds.count {
+                it.type == MeldType.OPEN_KAN ||
+                it.type == MeldType.CLOSED_KAN ||
+                it.type == MeldType.ADDED_KAN
+            } + p.nukidora.size
+        }
+        val rinshanTile = state.deadWall.getOrNull(usedRinshan) ?: return state
+
+        val updatedPlayers = state.players.map { p ->
+            if (p.seatIndex == seatIndex) {
+                p.copy(
+                    hand = allTiles.filterNot { it.id == northTile.id }.sorted(),
+                    drawnTile = rinshanTile,
+                    nukidora = p.nukidora + northTile
+                )
+            } else {
+                p
+            }
+        }
+
+        return state.copy(
+            players = updatedPlayers,
+            wall = state.wall.dropLast(1)
+        )
+    }
+    
 }

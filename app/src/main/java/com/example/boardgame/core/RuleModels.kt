@@ -23,11 +23,20 @@ data class ScoringRule(
     val kazoeYakuman: KazoeYakumanRule = KazoeYakumanRule()
 )
 
+data class TableRule(
+    val playerCount: Int = 4,
+    val excludeManzu: List<Int> = emptyList(),
+    val allowChi: Boolean = true,
+    val northDora: Boolean = false,
+    val tsumoLoss: Boolean = true
+)
+
 data class RuleSet(
     val ruleId: String,
     val displayName: String,
     val yakuMap: Map<String, YakuRule>,
-    val scoring: ScoringRule = ScoringRule()
+    val scoring: ScoringRule = ScoringRule(),
+    val table: TableRule = TableRule() // ★追加
 ) {
     fun getEnabledYaku(id: String): YakuRule? {
         return yakuMap[id]?.takeIf { it.enabled }

@@ -43,7 +43,8 @@ data class PlayerState(
     val drawnTile: Tile? = null,               // 今ツモってきたばかりの牌（UIで少し離して表示するため分離）
     val discards: List<Tile> = emptyList(),    // 河（捨て牌）
     val melds: List<Meld> = emptyList(),       // 副露（鳴いた面子）
-    val isRiichi: Boolean = false
+    val isRiichi: Boolean = false,
+    val nukidora: List<Tile> = emptyList()
 )
 
 /** 卓全体の現在の状態 */

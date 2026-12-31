@@ -136,7 +136,7 @@ object YakuEvaluator {
         matches += shapeYaku
 
         // --- ドラ・赤ドラ・裏ドラ ---
-        val doraCount = countDora(allTiles, state.doraIndicators)
+        val doraCount = countDora(allTiles, state.doraIndicators) + player.nukidora.size
         val redDoraCount = allTiles.count { it.isRed }
         val uraDoraCount = countDora(allTiles, state.uraDoraIndicators)
 
